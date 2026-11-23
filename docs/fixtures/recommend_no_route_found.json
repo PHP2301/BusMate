@@ -1,0 +1,40 @@
+{
+  "day_of_week": 6,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "effective_buffer_minutes": 10,
+  "has_default_home": true,
+  "direct_routes_only": true,
+  "sessions": [
+    {
+      "schedule_id": "a1b2c3d4-0006-4000-8000-000000000001",
+      "subject_name": "Kiến trúc máy tính",
+      "start_time": "09:00:00",
+      "end_time": "11:00:00",
+      "room": "A-05.01",
+      "origin": {
+        "type": "home",
+        "label": "Nhà ở Huyện Nhà Bè",
+        "lat": 10.69,
+        "lng": 106.74,
+        "is_verified": true
+      },
+      "destination_campus": {
+        "id": "c1000000-0000-4000-8000-000000000001",
+        "code": "SAIGON",
+        "name": "Saigon Campus (Trụ sở chính - Khu A, B)",
+        "address": "475A Điện Biên Phủ, Phường Thạnh Mỹ Tây, Quận Bình Thạnh, TP.HCM",
+        "lat": 10.801727,
+        "lng": 106.714498,
+        "is_verified": false
+      },
+      "same_campus": false,
+      "best_option": null,
+      "backup_options": [],
+      "latest_departure_time": null,
+      "late_risk_warning": false,
+      "gap_minutes": null,
+      "required_minutes": null,
+      "reason": "no_route_found"
+    }
+  ]
+}

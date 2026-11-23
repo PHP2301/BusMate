@@ -41,3 +41,4 @@ HUTECH BusMate sử dụng mô hình **Backend dùng chung trên Supabase** cho 
 - **Bảo mật nhiều lớp:** RLS trên mọi bảng người dùng; client chỉ dùng `anon key`; RPC `recommend_routes` xác thực bằng `auth.uid()`.
 - **Thời gian đệm cá nhân hóa:** Lưu tại `profiles.buffer_minutes` (mặc định `10` phút, giới hạn `5–20` phút), truyền linh hoạt vào `recommend_routes`.
 - **Minh bạch dữ liệu mẫu:** Cờ `is_verified` trên `campuses` và `bus_stops` để UI gắn nhãn **"Dữ liệu mẫu"** cho mọi tọa độ chưa xác minh thực địa.
+- **Nhắc giờ lên xe trên Android (`WorkManager`):** Ứng dụng đặt lịch nhắc dựa trên `latest_departure_time` bằng `OneTimeWorkRequest` (yêu cầu quyền `POST_NOTIFICATIONS` trên Android 13+). Lưu ý: thời điểm thông báo thực tế có thể **lệch vài phút** do cơ chế tối ưu pin và Doze Mode của `WorkManager` trên hệ điều hành Android.
