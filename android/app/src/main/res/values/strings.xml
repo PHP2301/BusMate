@@ -3,4 +3,23 @@
     <!-- Single Source of Truth for the Android application name -->
     <string name="app_name">HUTECH BusMate</string>
     <string name="sample_data_badge">Dữ liệu mẫu</string>
+    <string name="demo_mode_banner">Chế độ Demo — Đang dùng dữ liệu fixtures mẫu (chưa cấu hình khóa Supabase thật).</string>
+    <string name="no_direct_bus_between_campuses">Chưa tìm thấy tuyến đi thẳng giữa hai cơ sở, hãy cân nhắc phương tiện khác hoặc chuyển tuyến.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Đề xuất</string>
+    <string name="nav_schedule">Lịch học</string>
+    <string name="nav_places">Nơi ở</string>
+    <string name="nav_favorites">Yêu thích</string>
+    <string name="nav_settings">Cài đặt</string>
+
+    <!-- Auth -->
+    <string name="auth_title_login">Đăng nhập</string>
+    <string name="auth_title_signup">Đăng ký tài khoản</string>
+    <string name="auth_demo_button">Vào ngay Chế độ Demo</string>
+
+    <!-- WorkManager reminder -->
+    <string name="reminder_channel_name">Nhắc giờ lên xe buýt</string>
+    <string name="reminder_channel_desc">Thông báo thời điểm xuất phát muộn nhất theo thời khóa biểu HUTECH.</string>
+    <string name="workmanager_timing_note">Lưu ý: Thời điểm nhắc giờ của WorkManager có thể lệch vài phút do cơ chế tối ưu pin (Doze Mode) của Android.</string>
 </resources>

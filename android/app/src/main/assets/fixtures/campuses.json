@@ -1,0 +1,47 @@
+[
+  {
+    "id": "c1000000-0000-4000-8000-000000000001",
+    "code": "SAIGON",
+    "name": "Saigon Campus (Trụ sở chính - Khu A, B)",
+    "address": "475A Điện Biên Phủ, Phường Thạnh Mỹ Tây, Quận Bình Thạnh, TP.HCM",
+    "lat": 10.801727,
+    "lng": 106.714498,
+    "is_verified": false
+  },
+  {
+    "id": "c1000000-0000-4000-8000-000000000002",
+    "code": "DBP_D",
+    "name": "Cơ sở Điện Biên Phủ (Khu D)",
+    "address": "276 - 282 Điện Biên Phủ, Phường Gia Định, Quận Bình Thạnh, TP.HCM",
+    "lat": 10.80105,
+    "lng": 106.70685,
+    "is_verified": false
+  },
+  {
+    "id": "c1000000-0000-4000-8000-000000000003",
+    "code": "UVK",
+    "name": "Cơ sở Ung Văn Khiêm (Khu U)",
+    "address": "31/36 Ung Văn Khiêm, Phường Thạnh Mỹ Tây, Quận Bình Thạnh, TP.HCM",
+    "lat": 10.80755,
+    "lng": 106.71855,
+    "is_verified": false
+  },
+  {
+    "id": "c1000000-0000-4000-8000-000000000004",
+    "code": "THUDUC_E",
+    "name": "Thu Duc Campus (Khu E)",
+    "address": "Phân khu Đào tạo E1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM",
+    "lat": 10.85557,
+    "lng": 106.78511,
+    "is_verified": false
+  },
+  {
+    "id": "c1000000-0000-4000-8000-000000000005",
+    "code": "HITECH_R",
+    "name": "Hitech Park Campus (Khu R)",
+    "address": "Lô E2b-4, Đường D1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM",
+    "lat": 10.84095,
+    "lng": 106.80915,
+    "is_verified": false
+  }
+]
