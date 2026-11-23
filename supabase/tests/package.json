@@ -1,0 +1,13 @@
+{
+  "name": "hutech-busmate-supabase-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local PostgreSQL (PGlite) test suite for HUTECH BusMate migrations, RLS policies, and recommend_routes RPC.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test recommend_routes.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14"
+  }
+}
