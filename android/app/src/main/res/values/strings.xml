@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Single Source of Truth for the Android application name -->
+    <string name="app_name">HUTECH BusMate</string>
+    <string name="sample_data_badge">Dữ liệu mẫu</string>
+</resources>

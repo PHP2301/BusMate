@@ -1,0 +1,8 @@
+-- =============================================================================
+-- HUTECH BusMate - Sample Seed Data (Placeholder for Stage 1)
+-- =============================================================================
+-- NOTE: Full sample data (5 official HUTECH campuses + sample HCMC bus routes
+-- and bus stops with is_verified = false) will be populated in Stage 2.
+-- All sample bus routes must be verified against official Ho Chi Minh City
+-- Public Transport Management Center data before production use.
+-- =============================================================================

@@ -1,0 +1,50 @@
+# Environment & secrets (NEVER commit real keys)
+.env
+.env.local
+.env.*.local
+web/.env
+web/.env.local
+supabase/.env
+
+# Android / Gradle
+local.properties
+android/local.properties
+*.iml
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/.idea/
+android/.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.keystore
+*.jks
+
+# Supabase local CLI state
+supabase/.temp/
+supabase/.branches/
+
+# Vercel local CLI state
+.vercel/
+web/.vercel/
+
+# Node / Web tooling (if used for local dev/linting)
+node_modules/
+dist/
+coverage/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
