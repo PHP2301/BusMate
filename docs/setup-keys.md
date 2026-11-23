@@ -17,26 +17,38 @@ Tài liệu này hướng dẫn từng bước cách tự cấu hình hạ tần
 
 ---
 
-## Bước 2: Chạy Migration và `seed.sql`
+## Bước 2: Chạy Migration theo Thứ tự và `seed.sql` trong Supabase SQL Editor
 
-Bạn có thể chọn một trong hai cách sau (áp dụng sau khi Giai đoạn 2 hoàn tất các file SQL trong `/supabase`):
+Các file migration được thiết kế **chỉ thêm mới (additive-only, không có lệnh DROP)** và cần chạy **đúng thứ tự đánh số tăng dần**:
 
-### Cách A: Qua Supabase SQL Editor (nhanh, không cần CLI)
-1. Trong Supabase Dashboard → chọn **SQL Editor** → **New query**.
-2. Lần lượt mở và chạy từng file trong thư mục `supabase/migrations/` theo đúng thứ tự tên file tăng dần.
-3. Sau khi toàn bộ migration chạy thành công, mở `supabase/seed.sql`, dán vào SQL Editor và nhấn **Run** để nạp 5 cơ sở HUTECH và dữ liệu tuyến buýt mẫu (`is_verified = false`).
+### 2.1. Chạy lần lượt 4 file Migration
+1. Mở **Supabase Dashboard → SQL Editor → New query**.
+2. Chạy từng file sau (dán toàn bộ nội dung file → nhấn **Run** → kiểm tra báo `Success` trước khi sang file tiếp theo):
+   1. `supabase/migrations/0001_extensions_and_utils.sql` *(bật `pgcrypto` nếu có, tạo hàm hằng số `get_routing_config()`, `haversine_distance_meters()` và trigger `set_updated_at()`)*
+   2. `supabase/migrations/0002_create_schema.sql` *(tạo 7 bảng cốt lõi, khóa ngoại, ràng buộc `CHECK`, index và trigger `updated_at`)*
+   3. `supabase/migrations/0003_rls_and_triggers.sql` *(bật RLS cho toàn bộ 7 bảng, phân quyền `authenticated`/`anon`, tạo policies riêng từng thao tác và trigger `on_auth_user_created` tự tạo `profiles`)*
+   4. `supabase/migrations/0004_recommend_routes_rpc.sql` *(tạo hàm RPC `recommend_routes(p_day_of_week, p_buffer_minutes)` ở chế độ `SECURITY INVOKER` và chỉ cấp `EXECUTE` cho `authenticated`)*
 
-### Cách B: Qua Supabase CLI
-1. Cài đặt Supabase CLI và đăng nhập:
-   ```powershell
-   supabase login
+### 2.2. Nạp Dữ liệu Mẫu (`seed.sql`)
+1. Tạo query mới trong **SQL Editor**, mở file `supabase/seed.sql`, dán toàn bộ nội dung và nhấn **Run**.
+2. Kiểm tra nhanh kết quả bằng truy vấn sau trong SQL Editor:
+   ```sql
+   SELECT code, name, is_verified FROM public.campuses ORDER BY code;
+   SELECT route_code, headway_minutes, source_note FROM public.bus_routes ORDER BY route_code;
+   SELECT COUNT(*) AS total_sample_stops FROM public.bus_stops WHERE is_verified = false;
    ```
-2. Liên kết project và đẩy migration:
-   ```powershell
-   supabase link --project-ref YOUR_PROJECT_REF
-   supabase db push
-   ```
-3. Nạp dữ liệu mẫu `supabase/seed.sql` qua SQL Editor hoặc lệnh kết nối psql của dự án.
+   - Kỳ vọng: `5` cơ sở HUTECH (`SAIGON`, `DBP_D`, `UVK`, `THUDUC_E`, `HITECH_R`), `6` tuyến mẫu (`MAU-01` .. `MAU-06`), toàn bộ đều có `is_verified = false`.
+
+### 2.3. Kiểm tra nhanh RLS trên Supabase Dashboard
+- Vào **Table Editor** hoặc **Authentication → Policies**: xác nhận cả 7 bảng (`profiles`, `campuses`, `bus_routes`, `bus_stops`, `class_schedule`, `saved_places`, `favorite_routes`) đều hiển thị trạng thái **RLS Enabled**.
+
+### 2.4. (Tùy chọn) Chạy Unit Test cục bộ không cần Docker / Supabase CLI
+Nếu muốn kiểm chứng toàn bộ migration, RLS và RPC `recommend_routes` ngay trên máy cục bộ bằng **PGlite**:
+```powershell
+cd supabase/tests
+npm install
+npm test
+```
 
 ---
 
