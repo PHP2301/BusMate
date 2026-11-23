@@ -4,6 +4,7 @@
 .env.*.local
 web/.env
 web/.env.local
+web/runtime-env.js
 supabase/.env
 
 # Android / Gradle
@@ -39,6 +40,7 @@ dist/
 coverage/
 
 # OS & Editor files
+.idea/
 .DS_Store
 Thumbs.db
 desktop.ini

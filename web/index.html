@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Tự động chọn tuyến xe buýt và tính giờ xuất phát tối ưu theo thời khóa biểu giữa các cơ sở HUTECH." />
+  <title>HUTECH BusMate</title>
+
+  <!-- Fonts: Be Vietnam Pro (Vietnamese-first geometric sans) + JetBrains Mono (tabular times & route codes) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 pinned with SRI integrity -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Demo mode banner (populated dynamically when Supabase keys are not configured) -->
+  <div id="demo-banner" class="demo-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- Top Navigation Shell -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#/" class="brand" aria-label="Trang chủ">
+        <span class="brand-mark" aria-hidden="true">BM</span>
+        <span class="brand-name" data-app-name></span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Điều hướng chính">
+        <a href="#/dashboard" class="nav-link" data-route="dashboard">Đề xuất</a>
+        <a href="#/schedule" class="nav-link" data-route="schedule">Thời khóa biểu</a>
+        <a href="#/places" class="nav-link" data-route="places">Nơi ở</a>
+        <a href="#/map" class="nav-link" data-route="map">Bản đồ</a>
+        <a href="#/favorites" class="nav-link" data-route="favorites">Yêu thích</a>
+        <a href="#/settings" class="nav-link" data-route="settings">Cài đặt</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle-btn" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng tối" title="Sáng / Tối">
+          <span id="theme-toggle-icon" aria-hidden="true">☾</span>
+        </button>
+        <a id="header-auth-link" href="#/auth" class="btn btn-sm btn-primary">Đăng nhập</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main View Mount -->
+  <main id="app-root" class="app-root" tabindex="-1"></main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Điều hướng di động">
+    <a href="#/dashboard" class="mobile-nav-item" data-route="dashboard">
+      <span class="mobile-nav-icon" aria-hidden="true">🚌</span>
+      <span>Đề xuất</span>
+    </a>
+    <a href="#/schedule" class="mobile-nav-item" data-route="schedule">
+      <span class="mobile-nav-icon" aria-hidden="true">📅</span>
+      <span>Lịch học</span>
+    </a>
+    <a href="#/places" class="mobile-nav-item" data-route="places">
+      <span class="mobile-nav-icon" aria-hidden="true">🏠</span>
+      <span>Nơi ở</span>
+    </a>
+    <a href="#/map" class="mobile-nav-item" data-route="map">
+      <span class="mobile-nav-icon" aria-hidden="true">🗺️</span>
+      <span>Bản đồ</span>
+    </a>
+    <a href="#/settings" class="mobile-nav-item" data-route="settings">
+      <span class="mobile-nav-icon" aria-hidden="true">⚙️</span>
+      <span>Cài đặt</span>
+    </a>
+  </nav>
+
+  <!-- Toast feedback container -->
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
+
+  <!-- Optional generated runtime environment (gitignored; gracefully ignored if missing) -->
+  <script src="./runtime-env.js" onerror="window.__BUSMATE_ENV__ = { IS_DEMO_MODE: true };"></script>
+
+  <!-- Leaflet 1.9.4 JS pinned with SRI integrity -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

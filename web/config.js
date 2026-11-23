@@ -7,15 +7,35 @@
  */
 const runtimeEnv = (typeof window !== 'undefined' && window.__BUSMATE_ENV__) || {};
 
+function hasRealValue(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const upper = value.toUpperCase();
+  return (
+    !upper.includes('YOUR_PROJECT_REF') &&
+    !upper.includes('YOUR_SUPABASE_ANON_KEY') &&
+    !upper.includes('PLACEHOLDER')
+  );
+}
+
+const resolvedUrl = hasRealValue(runtimeEnv.SUPABASE_URL) ? runtimeEnv.SUPABASE_URL.trim() : '';
+const resolvedAnonKey = hasRealValue(runtimeEnv.SUPABASE_ANON_KEY)
+  ? runtimeEnv.SUPABASE_ANON_KEY.trim()
+  : '';
+const isDemoMode = runtimeEnv.IS_DEMO_MODE === true || !resolvedUrl || !resolvedAnonKey;
+
 export const APP_CONFIG = Object.freeze({
   APP_NAME: 'HUTECH BusMate',
-  SUPABASE_URL: runtimeEnv.SUPABASE_URL || 'https://YOUR_PROJECT_REF.supabase.co',
-  SUPABASE_ANON_KEY: runtimeEnv.SUPABASE_ANON_KEY || 'YOUR_SUPABASE_ANON_KEY',
+  API_CONTRACT_VERSION: 'v1',
+  SUPABASE_URL: resolvedUrl,
+  SUPABASE_ANON_KEY: resolvedAnonKey,
+  IS_DEMO_MODE: isDemoMode,
+  TIMEZONE: 'Asia/Ho_Chi_Minh',
   DEFAULT_BUFFER_MINUTES: 10,
   MIN_BUFFER_MINUTES: 5,
   MAX_BUFFER_MINUTES: 20,
   OSM_TILE_URL: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  OSM_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  DEFAULT_MAP_CENTER: [10.8017, 106.7145],
+  OSM_ATTRIBUTION:
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  DEFAULT_MAP_CENTER: [10.801727, 106.714498],
   DEFAULT_MAP_ZOOM: 13
 });
