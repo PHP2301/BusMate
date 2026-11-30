@@ -1,0 +1,48 @@
+[
+  { "id": "s1-1", "route_code": "MAU-01", "stop_order": 1, "name": "Trạm mẫu 276 Điện Biên Phủ (Khu D)", "lat": 10.8011, "lng": 106.7071, "is_verified": false },
+  { "id": "s1-2", "route_code": "MAU-01", "stop_order": 2, "name": "Trạm mẫu Ngã tư Hàng Xanh", "lat": 10.8012, "lng": 106.7113, "is_verified": false },
+  { "id": "s1-3", "route_code": "MAU-01", "stop_order": 3, "name": "Trạm mẫu Cổng chính 475A Điện Biên Phủ", "lat": 10.8018, "lng": 106.7146, "is_verified": false },
+  { "id": "s1-4", "route_code": "MAU-01", "stop_order": 4, "name": "Trạm mẫu Ung Văn Khiêm (Khu U)", "lat": 10.8074, "lng": 106.7184, "is_verified": false },
+  { "id": "s1-5", "route_code": "MAU-01", "stop_order": 5, "name": "Trạm mẫu Cầu Sài Gòn", "lat": 10.8005, "lng": 106.7275, "is_verified": false },
+  { "id": "s1-6", "route_code": "MAU-01", "stop_order": 6, "name": "Trạm mẫu Ngã tư Thủ Đức", "lat": 10.8485, "lng": 106.7715, "is_verified": false },
+  { "id": "s1-7", "route_code": "MAU-01", "stop_order": 7, "name": "Trạm mẫu Phân khu E1 - KCNC Thủ Đức", "lat": 10.8554, "lng": 106.7853, "is_verified": false },
+  { "id": "s1-8", "route_code": "MAU-01", "stop_order": 8, "name": "Trạm mẫu Đường D1 - Viện Công nghệ cao (Khu R)", "lat": 10.8411, "lng": 106.8089, "is_verified": false },
+
+  { "id": "s2-1", "route_code": "MAU-02", "stop_order": 1, "name": "Trạm mẫu Công viên Lê Văn Tám", "lat": 10.7885, "lng": 106.6932, "is_verified": false },
+  { "id": "s2-2", "route_code": "MAU-02", "stop_order": 2, "name": "Trạm mẫu Điện Biên Phủ 282 (Khu D)", "lat": 10.8012, "lng": 106.7069, "is_verified": false },
+  { "id": "s2-3", "route_code": "MAU-02", "stop_order": 3, "name": "Trạm mẫu Hàng Xanh - 475A Điện Biên Phủ", "lat": 10.8019, "lng": 106.7149, "is_verified": false },
+  { "id": "s2-4", "route_code": "MAU-02", "stop_order": 4, "name": "Trạm mẫu Ngã ba Ung Văn Khiêm", "lat": 10.8079, "lng": 106.7189, "is_verified": false },
+  { "id": "s2-5", "route_code": "MAU-02", "stop_order": 5, "name": "Trạm mẫu Cầu Bình Triệu", "lat": 10.8255, "lng": 106.7165, "is_verified": false },
+  { "id": "s2-6", "route_code": "MAU-02", "stop_order": 6, "name": "Trạm mẫu Linh Trung - Thủ Đức", "lat": 10.865, "lng": 106.768, "is_verified": false },
+  { "id": "s2-7", "route_code": "MAU-02", "stop_order": 7, "name": "Trạm mẫu Cổng Khu E - KCNC", "lat": 10.8558, "lng": 106.7848, "is_verified": false },
+  { "id": "s2-8", "route_code": "MAU-02", "stop_order": 8, "name": "Trạm mẫu Lô E2b-4 - Khu R", "lat": 10.8407, "lng": 106.8094, "is_verified": false },
+
+  { "id": "s3-1", "route_code": "MAU-03", "stop_order": 1, "name": "Trạm mẫu Đinh Bộ Lĩnh - Bến xe cũ", "lat": 10.8142, "lng": 106.7108, "is_verified": false },
+  { "id": "s3-2", "route_code": "MAU-03", "stop_order": 2, "name": "Trạm mẫu Ung Văn Khiêm - Nguyễn Gia Trí", "lat": 10.8072, "lng": 106.7181, "is_verified": false },
+  { "id": "s3-3", "route_code": "MAU-03", "stop_order": 3, "name": "Trạm mẫu Điện Biên Phủ - Cầu Văn Thánh", "lat": 10.8016, "lng": 106.7155, "is_verified": false },
+  { "id": "s3-4", "route_code": "MAU-03", "stop_order": 4, "name": "Trạm mẫu Song Hành Thảo Điền", "lat": 10.8035, "lng": 106.7385, "is_verified": false },
+  { "id": "s3-5", "route_code": "MAU-03", "stop_order": 5, "name": "Trạm mẫu Rạch Chiếc", "lat": 10.8165, "lng": 106.7595, "is_verified": false },
+  { "id": "s3-6", "route_code": "MAU-03", "stop_order": 6, "name": "Trạm mẫu Cổng chính KCNC (Gần Khu E)", "lat": 10.8549, "lng": 106.786, "is_verified": false },
+  { "id": "s3-7", "route_code": "MAU-03", "stop_order": 7, "name": "Trạm mẫu Trục D1 - KCNC (Gần Khu R)", "lat": 10.8414, "lng": 106.8085, "is_verified": false },
+
+  { "id": "s4-1", "route_code": "MAU-04", "stop_order": 1, "name": "Trạm mẫu Viện Công nghệ cao Khu R (Chiều về)", "lat": 10.841, "lng": 106.809, "is_verified": false },
+  { "id": "s4-2", "route_code": "MAU-04", "stop_order": 2, "name": "Trạm mẫu Phân khu E1 KCNC (Chiều về)", "lat": 10.8555, "lng": 106.7852, "is_verified": false },
+  { "id": "s4-3", "route_code": "MAU-04", "stop_order": 3, "name": "Trạm mẫu Ngã tư Thủ Đức (Chiều về)", "lat": 10.8482, "lng": 106.7712, "is_verified": false },
+  { "id": "s4-4", "route_code": "MAU-04", "stop_order": 4, "name": "Trạm mẫu Cầu Sài Gòn (Chiều về)", "lat": 10.8007, "lng": 106.7271, "is_verified": false },
+  { "id": "s4-5", "route_code": "MAU-04", "stop_order": 5, "name": "Trạm mẫu Ung Văn Khiêm - Khu U (Chiều về)", "lat": 10.8076, "lng": 106.7186, "is_verified": false },
+  { "id": "s4-6", "route_code": "MAU-04", "stop_order": 6, "name": "Trạm mẫu 475A Điện Biên Phủ (Chiều về)", "lat": 10.80175, "lng": 106.71455, "is_verified": false },
+  { "id": "s4-7", "route_code": "MAU-04", "stop_order": 7, "name": "Trạm mẫu 276 Điện Biên Phủ - Khu D (Chiều về)", "lat": 10.801, "lng": 106.7069, "is_verified": false },
+
+  { "id": "s5-1", "route_code": "MAU-05", "stop_order": 1, "name": "Trạm mẫu Ngã tư Đinh Tiên Hoàng", "lat": 10.7932, "lng": 106.6985, "is_verified": false },
+  { "id": "s5-2", "route_code": "MAU-05", "stop_order": 2, "name": "Trạm mẫu Khu D - 282 Điện Biên Phủ", "lat": 10.80102, "lng": 106.70705, "is_verified": false },
+  { "id": "s5-3", "route_code": "MAU-05", "stop_order": 3, "name": "Trạm mẫu Saigon Campus - 475A Điện Biên Phủ", "lat": 10.80168, "lng": 106.71435, "is_verified": false },
+  { "id": "s5-4", "route_code": "MAU-05", "stop_order": 4, "name": "Trạm mẫu Ung Văn Khiêm - Khu U", "lat": 10.80748, "lng": 106.71865, "is_verified": false },
+  { "id": "s5-5", "route_code": "MAU-05", "stop_order": 5, "name": "Trạm mẫu Nguyễn Gia Trí (D2)", "lat": 10.8051, "lng": 106.7162, "is_verified": false },
+
+  { "id": "s6-1", "route_code": "MAU-06", "stop_order": 1, "name": "Trạm mẫu Lô E2b-4 Khu R (Tuyến mẫu 06)", "lat": 10.8408, "lng": 106.80925, "is_verified": false },
+  { "id": "s6-2", "route_code": "MAU-06", "stop_order": 2, "name": "Trạm mẫu Cổng Khu E (Tuyến mẫu 06)", "lat": 10.85565, "lng": 106.78495, "is_verified": false },
+  { "id": "s6-3", "route_code": "MAU-06", "stop_order": 3, "name": "Trạm mẫu Cầu Bình Triệu (Tuyến mẫu 06)", "lat": 10.8253, "lng": 106.7163, "is_verified": false },
+  { "id": "s6-4", "route_code": "MAU-06", "stop_order": 4, "name": "Trạm mẫu Ung Văn Khiêm (Tuyến mẫu 06)", "lat": 10.8077, "lng": 106.71835, "is_verified": false },
+  { "id": "s6-5", "route_code": "MAU-06", "stop_order": 5, "name": "Trạm mẫu Điện Biên Phủ 475A (Tuyến mẫu 06)", "lat": 10.80185, "lng": 106.71475, "is_verified": false },
+  { "id": "s6-6", "route_code": "MAU-06", "stop_order": 6, "name": "Trạm mẫu Điện Biên Phủ 276 (Tuyến mẫu 06)", "lat": 10.80115, "lng": 106.70675, "is_verified": false }
+]

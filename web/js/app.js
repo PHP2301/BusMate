@@ -1,6 +1,8 @@
 import { APP_CONFIG } from '../config.js';
 import { busMateApi, DEMO_SCENARIOS } from './api.js';
+import { parseAndValidateTimetableFile } from './importer.js';
 import { renderPlacePickerMap, renderRouteMap } from './map.js';
+import { computeSessionSaving, computeWeeklySavings } from './stats.js';
 import {
   DAY_LABELS,
   clampBufferMinutes,
@@ -20,7 +22,7 @@ const THEME_STORAGE_KEY = 'hutech_busmate_theme_v1';
 
 const appState = {
   selectedDay: getTodayIsoDay(),
-  selectedDemoScenario: 'with_routes',
+  selectedDemoScenario: 'live_demo_schedule',
   activeMapContext: null,
   activeLeafletMap: null,
   favoriteRouteIds: new Set()
@@ -87,7 +89,7 @@ function renderDemoBanner() {
     h(
       'span',
       {},
-      'Chưa phát hiện khóa Supabase thật — đang chạy bằng dữ liệu fixtures mẫu từ hợp đồng API v1.'
+      'Chưa phát hiện khóa Supabase thật — đang chạy bằng dữ liệu mẫu cục bộ & fixtures từ hợp đồng API v1.'
     )
   );
 }
@@ -129,7 +131,6 @@ function createHeroTransitSvg() {
     return el;
   };
 
-  // Subtle map grid lines
   for (let x = 40; x <= 400; x += 60) {
     svg.appendChild(mk('line', { x1: x, y1: 12, x2: x, y2: 198, stroke: 'var(--border)', 'stroke-width': 1, opacity: 0.45 }));
   }
@@ -164,7 +165,6 @@ function createHeroTransitSvg() {
     svg.appendChild(txt);
   });
 
-  // Animated bus marker gliding along path
   const busGroup = mk('g', { class: 'bus-mover' });
   busGroup.appendChild(mk('rect', { x: -15, y: -10, width: 30, height: 18, rx: 5, fill: 'var(--brand)', stroke: '#ffffff', 'stroke-width': 2 }));
   busGroup.appendChild(mk('rect', { x: -10, y: -6, width: 12, height: 6, rx: 1.5, fill: '#ffffff', opacity: 0.9 }));
@@ -190,7 +190,7 @@ async function renderLandingView(root) {
       h(
         'div',
         {},
-        h('span', { className: 'hero-eyebrow' }, 'NextGen Minds • Đồng hành sinh viên HUTECH'),
+        h('span', { className: 'hero-eyebrow' }, 'NextGen Minds • Website tra cứu xe buýt cho sinh viên HUTECH'),
         h(
           'h1',
           { className: 'hero-title' },
@@ -200,13 +200,13 @@ async function renderLandingView(root) {
         h(
           'p',
           { className: 'hero-lead' },
-          `${APP_CONFIG.APP_NAME} đọc thời khóa biểu của bạn, tự động tính thời gian đi bộ, chờ xe, ngồi trên xe và thời gian đệm 5–20 phút để gợi ý giờ xuất phát muộn nhất và cảnh báo sớm khi chuyển cơ sở gấp.`
+          `${APP_CONFIG.APP_NAME} đọc thời khóa biểu (nhập tay hoặc import CSV/JSON), tự động tính thời gian đi bộ, chờ xe, ngồi trên xe và thời gian đệm 5–20 phút để gợi ý giờ xuất phát muộn nhất ngay trên trình duyệt máy tính và điện thoại.`
         ),
         h(
           'div',
           { className: 'hero-cta' },
           h('a', { href: '#/dashboard', className: 'btn btn-primary' }, 'Xem đề xuất hôm nay'),
-          h('a', { href: '#/auth', className: 'btn btn-secondary' }, busMateApi.isDemoMode() ? 'Khám phá Chế độ Demo' : 'Đăng nhập / Đăng ký')
+          h('a', { href: '#/schedule', className: 'btn btn-secondary' }, 'Nhập thời khóa biểu CSV/JSON')
         )
       ),
       h(
@@ -242,7 +242,7 @@ async function renderLandingView(root) {
           'div',
           {},
           h('h2', { className: 'section-title' }, 'Tối ưu cho nhịp di chuyển thực tế của sinh viên'),
-          h('p', { className: 'section-subtitle' }, 'Hỗ trợ đầy đủ 5 cơ sở HUTECH tại Bình Thạnh & Khu Công nghệ cao TP. Thủ Đức.')
+          h('p', { className: 'section-subtitle' }, 'Dùng chung một website trên máy tính và điện thoại cho đủ 5 cơ sở HUTECH.')
         )
       ),
       h(
@@ -251,23 +251,23 @@ async function renderLandingView(root) {
         h(
           'article',
           { className: 'card card-interactive reveal' },
-          h('span', { className: 'badge badge-brand' }, 'Tự động theo TKB'),
-          h('h3', {}, 'Phân tích từng chặng trong ngày'),
-          h('p', { className: 'section-subtitle' }, 'Buổi đầu xuất phát từ nhà mặc định, buổi kế tiếp nối trực tiếp từ cơ sở buổi trước và tự nhận diện khi hai buổi cùng cơ sở.')
+          h('span', { className: 'badge badge-brand' }, 'Import CSV / JSON'),
+          h('h3', {}, 'Xem trước & báo lỗi từng dòng'),
+          h('p', { className: 'section-subtitle' }, 'Hỗ trợ tiếng Việt UTF-8 BOM, tên môn có dấu phẩy, tự lọc bản ghi trùng lặp và liên kết thẳng tới tuyến đề xuất ngày vừa nhập.')
         ),
         h(
           'article',
           { className: 'card card-interactive reveal' },
-          h('span', { className: 'badge badge-transit' }, '1 chính + 2 dự phòng'),
-          h('h3', {}, 'Giờ xuất phát muộn nhất rõ ràng'),
-          h('p', { className: 'section-subtitle' }, 'Tách bạch thời gian đi bộ, chờ chuyến, trên xe và thời gian đệm cá nhân (5–20 phút) giúp bạn chủ động không lo trễ giờ.')
+          h('span', { className: 'badge badge-transit' }, 'Thống kê theo tuần'),
+          h('h3', {}, 'Ước tính thời gian tiết kiệm'),
+          h('p', { className: 'section-subtitle' }, 'So sánh tuyến tốt nhất với tuyến dự phòng nhanh nhất cho từng buổi học và tổng hợp toàn tuần minh bạch.')
         ),
         h(
           'article',
           { className: 'card card-interactive reveal' },
           h('span', { className: 'badge badge-sample' }, 'Minh bạch dữ liệu mẫu'),
           h('h3', {}, 'Bản đồ OpenStreetMap miễn phí'),
-          h('p', { className: 'section-subtitle' }, 'Hiển thị trạm lên/xuống và đường đi trực quan bằng Leaflet + OSM; mọi tọa độ chưa xác minh đều gắn nhãn Dữ liệu mẫu.')
+          h('p', { className: 'section-subtitle' }, 'Hiển thị trạm lên/xuống và vẽ dần lộ trình bằng Leaflet + OSM; mọi tọa độ chưa xác minh đều gắn nhãn Dữ liệu mẫu.')
         )
       )
     )
@@ -318,7 +318,7 @@ async function renderLandingView(root) {
     h(
       'div',
       { className: 'container' },
-      h('span', {}, `${APP_CONFIG.APP_NAME} — NextGen Minds (Nhóm 1) • Hợp đồng API ${APP_CONFIG.API_CONTRACT_VERSION}`)
+      h('span', {}, `${APP_CONFIG.APP_NAME} — NextGen Minds (Nhóm 1) • Website Responsive • Hợp đồng API ${APP_CONFIG.API_CONTRACT_VERSION}`)
     )
   );
 
@@ -417,7 +417,7 @@ async function renderAuthView(root) {
           h('h1', { className: 'section-title' }, `Tài khoản ${APP_CONFIG.APP_NAME}`),
           busMateApi.isDemoMode()
             ? h('div', { className: 'alert alert-warning' }, 'Đang ở Chế độ Demo cục bộ. Khi điền khóa thật trong web/.env (và chạy generate-config.mjs), hệ thống sẽ tự kết nối Supabase Auth.')
-            : h('p', { className: 'section-subtitle' }, 'Đăng nhập bằng tài khoản Supabase để đồng bộ thời khóa biểu giữa Web và Android.'),
+            : h('p', { className: 'section-subtitle' }, 'Đăng nhập tài khoản Supabase để đồng bộ thời khóa biểu giữa máy tính và điện thoại.'),
           form,
           demoQuickBtn,
           toggleBtn
@@ -428,7 +428,7 @@ async function renderAuthView(root) {
 }
 
 /* ==========================================================================
-   VIEW 3: Dashboard / Route Recommendations (#/dashboard)
+   VIEW 3: Dashboard / Route Recommendations + Weekly Savings (#/dashboard)
    ========================================================================== */
 function buildOptionBreakdown(opt) {
   return h(
@@ -442,9 +442,41 @@ function buildOptionBreakdown(opt) {
   );
 }
 
+function buildWeeklySavingsCard(weeklyStats) {
+  const coverageText =
+    weeklyStats.totalSessions > 0
+      ? `Đủ dữ liệu so sánh: ${weeklyStats.comparableSessions} / ${weeklyStats.totalSessions} buổi học trong tuần (mỗi buổi chỉ tính 1 lần).`
+      : 'Chưa có buổi học nào trong thời khóa biểu để thống kê.';
+
+  return h(
+    'section',
+    { className: 'stats-card', 'aria-label': 'Thống kê thời gian tiết kiệm ước tính' },
+    h(
+      'div',
+      { className: 'stats-top' },
+      h(
+        'div',
+        {},
+        h('div', { style: 'font-size:0.82rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;' }, 'Thời gian tiết kiệm ước tính theo tuần'),
+        h('div', { className: 'stats-kpi' }, weeklyStats.summaryLabel)
+      ),
+      weeklyStats.isSampleData
+        ? h('span', { className: 'badge badge-sample' }, 'Dữ liệu mẫu • Tuyến MAU-01..06')
+        : null
+    ),
+    h('div', { className: 'stats-meta' }, coverageText),
+    h(
+      'div',
+      { className: 'field-hint' },
+      'Cách tính: so sánh tổng thời gian tuyến đề xuất với tuyến dự phòng nhanh nhất cùng hành trình. Website hiển thị giờ xuất phát và cảnh báo trễ trực tiếp trên trang; hiện chưa hỗ trợ gửi thông báo đẩy khi đóng trình duyệt.'
+    )
+  );
+}
+
 function buildSessionCard(session) {
   const lateMsg = describeLateRisk(session);
   const best = session.best_option;
+  const saving = computeSessionSaving(session);
   const isFav = best?.route_id && appState.favoriteRouteIds.has(best.route_id);
 
   const openMap = (opt) => {
@@ -479,7 +511,7 @@ function buildSessionCard(session) {
         ? h(
             'div',
             { className: 'departure-box' },
-            h('span', { className: 'departure-label' }, 'Xuất phát muộn nhất'),
+            h('span', { className: 'departure-label' }, 'Nên xuất phát muộn nhất'),
             h('span', { className: 'departure-time mono' }, formatTimeHHMM(session.latest_departure_time))
           )
         : null
@@ -512,7 +544,8 @@ function buildSessionCard(session) {
           'p',
           { className: 'section-subtitle', style: 'margin:0;' },
           `Không cần bắt xe buýt. Ước tính di chuyển bộ giữa hai phòng học khoảng ${best.total_minutes} phút.`
-        )
+        ),
+        h('div', {}, h('span', { className: 'saving-pill muted' }, `Tiết kiệm so với dự phòng: ${saving.label}`))
       )
     );
   } else if (best && best.mode === 'bus') {
@@ -553,9 +586,20 @@ function buildSessionCard(session) {
             h('span', { className: 'route-placard' }, best.route_code || ''),
             h('strong', { className: 'mono' }, `${best.total_minutes} phút`)
           ),
-          best.is_sample_data ? h('span', { className: 'badge badge-sample' }, 'Dữ liệu mẫu') : null
+          saving.isSampleData || best.is_sample_data
+            ? h('span', { className: 'badge badge-sample' }, 'Dữ liệu mẫu')
+            : null
         ),
         h('div', { style: 'font-weight:600;font-size:0.92rem;' }, best.route_name || ''),
+        h(
+          'div',
+          {},
+          h(
+            'span',
+            { className: saving.comparable ? 'saving-pill' : 'saving-pill muted' },
+            saving.comparable ? `⏱ ${saving.label}` : `So sánh dự phòng: ${saving.label}`
+          )
+        ),
         h(
           'div',
           { className: 'field-hint' },
@@ -615,6 +659,7 @@ function buildSessionCard(session) {
           {},
           h('strong', {}, empty.title),
           h('div', { style: 'margin-top:4px;' }, empty.message),
+          h('div', { style: 'margin-top:6px;' }, h('span', { className: 'saving-pill muted' }, 'Tiết kiệm thời gian: Chưa đủ dữ liệu')),
           h('div', { style: 'margin-top:10px;' }, h('a', { href: empty.actionHref, className: 'btn btn-sm btn-secondary' }, empty.actionLabel))
         )
       )
@@ -625,6 +670,7 @@ function buildSessionCard(session) {
 }
 
 async function renderDashboardView(root) {
+  const statsMount = h('div', {});
   const resultsMount = h(
     'div',
     { className: 'form-grid' },
@@ -641,11 +687,15 @@ async function renderDashboardView(root) {
       h('div', { className: 'skeleton skeleton-card' })
     );
     try {
-      const [favs, data] = await Promise.all([
+      const [favs, data, weeklyPayloads] = await Promise.all([
         busMateApi.getFavorites(),
-        busMateApi.recommendRoutes(appState.selectedDay, null, appState.selectedDemoScenario)
+        busMateApi.recommendRoutes(appState.selectedDay, null, appState.selectedDemoScenario),
+        busMateApi.getWeeklyRecommendations(appState.selectedDemoScenario)
       ]);
       appState.favoriteRouteIds = new Set(favs.map((f) => f.route_id));
+
+      const weeklyStats = computeWeeklySavings(weeklyPayloads);
+      mount(statsMount, buildWeeklySavingsCard(weeklyStats));
 
       metaSubtitle.textContent = `${DAY_LABELS[data.day_of_week] || ''} • Thời gian đệm áp dụng: ${data.effective_buffer_minutes} phút • Chỉ tuyến đi thẳng (v1)`;
 
@@ -655,17 +705,16 @@ async function renderDashboardView(root) {
           h(
             'div',
             { className: 'card' },
-            h('strong', {}, 'Không có buổi học nào trong ngày này'),
-            h('p', { className: 'section-subtitle' }, 'Hãy thêm môn học ở mục Thời khóa biểu để hệ thống tự động đề xuất tuyến xe buýt.'),
+            h('strong', {}, `Không có buổi học nào vào ${DAY_LABELS[data.day_of_week] || 'ngày này'}`),
+            h('p', { className: 'section-subtitle' }, 'Hãy chọn thứ khác có lịch học hoặc thêm/nhập thời khóa biểu từ CSV/JSON.'),
             h('a', { href: '#/schedule', className: 'btn btn-primary btn-sm' }, 'Mở Thời khóa biểu')
           )
         );
         return;
       }
 
-      // Preserve first route-bearing session as default map context
       const firstBusSession = data.sessions.find((s) => s.best_option && s.best_option.mode === 'bus');
-      if (firstBusSession && !appState.activeMapContext) {
+      if (firstBusSession) {
         appState.activeMapContext = { session: firstBusSession, option: firstBusSession.best_option };
       }
 
@@ -710,7 +759,7 @@ async function renderDashboardView(root) {
     demoScenarioBar = h(
       'div',
       { className: 'card', style: 'margin-bottom:16px;padding:14px;' },
-      h('div', { style: 'font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-secondary);' }, 'Kịch bản Demo (dữ liệu từ /docs/fixtures/):'),
+      h('div', { style: 'font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-secondary);' }, 'Nguồn dữ liệu Chế độ Demo:'),
       h(
         'div',
         { className: 'pill-strip', style: 'margin-bottom:0;' },
@@ -750,6 +799,7 @@ async function renderDashboardView(root) {
         ),
         dayStrip,
         demoScenarioBar,
+        statsMount,
         resultsMount
       )
     )
@@ -759,11 +809,14 @@ async function renderDashboardView(root) {
 }
 
 /* ==========================================================================
-   VIEW 4: Class Schedule CRUD (#/schedule)
+   VIEW 4: Class Schedule CRUD + CSV/JSON Import with Preview (#/schedule)
    ========================================================================== */
 async function renderScheduleView(root) {
   const campuses = await busMateApi.getCampuses();
   let editingId = null;
+  let importOpen = false;
+  let parsedImport = null;
+  let isImporting = false;
 
   const subjectInput = h('input', { id: 'sch-subject', type: 'text', required: true, placeholder: 'Ví dụ: Lập trình di động' });
   const daySelect = h(
@@ -783,6 +836,8 @@ async function renderScheduleView(root) {
   const submitBtn = h('button', { type: 'submit', className: 'btn btn-primary' }, 'Thêm buổi học');
   const cancelEditBtn = h('button', { type: 'button', className: 'btn btn-secondary hidden' }, 'Hủy sửa');
 
+  const postImportBanner = h('div', { className: 'hidden' });
+  const importPanelMount = h('div', { className: 'hidden' });
   const listWrap = h('div', { className: 'form-grid' });
 
   const resetForm = () => {
@@ -801,7 +856,7 @@ async function renderScheduleView(root) {
   const refreshList = async () => {
     const items = await busMateApi.getSchedule();
     if (!items.length) {
-      mount(listWrap, h('div', { className: 'card' }, 'Chưa có buổi học nào. Hãy thêm buổi học đầu tiên ở biểu mẫu bên cạnh.'));
+      mount(listWrap, h('div', { className: 'card' }, 'Chưa có buổi học nào. Hãy thêm buổi học hoặc dùng nút "Nhập thời khóa biểu".'));
       return;
     }
     mount(
@@ -865,6 +920,288 @@ async function renderScheduleView(root) {
     );
   };
 
+  /* ---------------- Import CSV/JSON Panel ---------------- */
+  const fileInput = h('input', {
+    id: 'timetable-file-input',
+    type: 'file',
+    accept: '.csv,.json,text/csv,application/json'
+  });
+  const previewMount = h('div', { className: 'form-grid' });
+
+  const closeImportPanel = () => {
+    importOpen = false;
+    parsedImport = null;
+    fileInput.value = '';
+    previewMount.replaceChildren();
+    importPanelMount.classList.add('hidden');
+  };
+
+  const renderImportPreview = () => {
+    if (!parsedImport) {
+      previewMount.replaceChildren();
+      return;
+    }
+
+    if (parsedImport.fatalError) {
+      mount(
+        previewMount,
+        h('div', { className: 'alert alert-danger', role: 'alert' }, parsedImport.fatalError),
+        h(
+          'div',
+          { className: 'import-actions-row' },
+          h('button', { type: 'button', className: 'btn btn-sm btn-secondary', onclick: closeImportPanel }, 'Hủy')
+        )
+      );
+      return;
+    }
+
+    const { counts, rows, validNewItems } = parsedImport;
+
+    const summaryBar = h(
+      'div',
+      { className: 'import-summary-bar' },
+      h('span', { className: 'badge badge-brand' }, `Tổng: ${counts.total} dòng`),
+      h('span', { className: 'badge badge-transit' }, `Hợp lệ (thêm mới): ${counts.validNew}`),
+      counts.duplicates > 0 ? h('span', { className: 'badge badge-sample' }, `Trùng lặp (bỏ qua): ${counts.duplicates}`) : null,
+      counts.errors > 0 ? h('span', { className: 'badge badge-danger' }, `Lỗi: ${counts.errors}`) : null
+    );
+
+    const tbody = h(
+      'tbody',
+      {},
+      ...rows.map((r) => {
+        const rowClass =
+          r.status === 'error'
+            ? 'preview-row-error'
+            : r.status === 'valid'
+              ? ''
+              : 'preview-row-dup';
+
+        const statusCellContent = [];
+        if (r.status === 'valid') {
+          statusCellContent.push(h('span', { className: 'badge badge-transit' }, 'Hợp lệ • Sẽ lưu'));
+        } else if (r.status === 'error') {
+          statusCellContent.push(h('span', { className: 'badge badge-danger' }, 'Lỗi dữ liệu'));
+          statusCellContent.push(
+            h('ul', { className: 'preview-error-list' }, ...r.errors.map((e) => h('li', {}, e)))
+          );
+        } else {
+          statusCellContent.push(h('span', { className: 'badge badge-sample' }, 'Trùng lặp • Bỏ qua'));
+          statusCellContent.push(h('div', { className: 'preview-dup-note' }, r.errors[0] || ''));
+        }
+
+        const dayText =
+          DAY_LABELS[Number(r.raw.day_of_week)] ||
+          (r.raw.day_of_week !== '' ? `Giá trị: ${r.raw.day_of_week}` : '(Trống)');
+        const timeText = `${formatTimeHHMM(r.raw.start_time)} – ${formatTimeHHMM(r.raw.end_time)}`;
+
+        return h(
+          'tr',
+          { className: rowClass },
+          h('td', { 'data-label': 'Dòng', className: 'mono' }, `#${r.lineNumber}`),
+          h('td', { 'data-label': 'Môn học' }, h('strong', {}, r.raw.subject_name || '(Trống)')),
+          h('td', { 'data-label': 'Thứ' }, dayText),
+          h('td', { 'data-label': 'Giờ học', className: 'mono' }, timeText),
+          h('td', { 'data-label': 'Cơ sở / Phòng' }, `${r.raw.campus_code || '(Trống)'}${r.raw.room ? ` (${r.raw.room})` : ''}`),
+          h('td', { 'data-label': 'Trạng thái' }, ...statusCellContent)
+        );
+      })
+    );
+
+    const table = h(
+      'div',
+      { className: 'preview-table-wrap' },
+      h(
+        'table',
+        { className: 'preview-table' },
+        h(
+          'thead',
+          {},
+          h(
+            'tr',
+            {},
+            h('th', {}, 'Dòng'),
+            h('th', {}, 'Môn học'),
+            h('th', {}, 'Thứ'),
+            h('th', {}, 'Giờ'),
+            h('th', {}, 'Cơ sở'),
+            h('th', {}, 'Trạng thái')
+          )
+        ),
+        tbody
+      )
+    );
+
+    const confirmBtn = h(
+      'button',
+      {
+        type: 'button',
+        id: 'btn-confirm-import',
+        className: 'btn btn-primary',
+        disabled: validNewItems.length === 0 || isImporting,
+        onclick: async () => {
+          if (isImporting || validNewItems.length === 0) return;
+          isImporting = true;
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Đang lưu...';
+          try {
+            const result = await busMateApi.importSchedules(validNewItems);
+            closeImportPanel();
+            await refreshList();
+
+            if (result.insertedCount > 0) {
+              showToast(`Đã lưu ${result.insertedCount} buổi học mới vào thời khóa biểu.`);
+              postImportBanner.className = 'alert alert-info';
+              mount(
+                postImportBanner,
+                h(
+                  'div',
+                  { style: 'display:grid;gap:8px;width:100%;' },
+                  h(
+                    'strong',
+                    {},
+                    `Nhập thành công ${result.insertedCount} buổi học mới${result.skippedDuplicates > 0 ? ` (bỏ qua ${result.skippedDuplicates} bản ghi trùng)` : ''}.`
+                  ),
+                  h(
+                    'div',
+                    { className: 'import-actions-row' },
+                    ...result.importedDays.map((dayNum) =>
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'btn btn-sm btn-primary',
+                          onclick: () => {
+                            appState.selectedDay = dayNum;
+                            appState.selectedDemoScenario = 'live_demo_schedule';
+                            window.location.hash = '#/dashboard';
+                          }
+                        },
+                        `Xem tuyến đề xuất ${DAY_LABELS[dayNum]}`
+                      )
+                    )
+                  )
+                )
+              );
+            } else {
+              showToast('Không có buổi học mới nào cần lưu (tất cả đều trùng lặp).');
+            }
+          } catch (err) {
+            showToast(err?.message || 'Lỗi khi lưu thời khóa biểu.');
+          } finally {
+            isImporting = false;
+          }
+        }
+      },
+      validNewItems.length > 0
+        ? `Xác nhận lưu (${validNewItems.length} buổi mới)`
+        : 'Không có buổi mới để lưu'
+    );
+
+    const cancelBtn = h(
+      'button',
+      {
+        type: 'button',
+        id: 'btn-cancel-import',
+        className: 'btn btn-secondary',
+        onclick: () => {
+          closeImportPanel();
+          showToast('Đã hủy nhập thời khóa biểu (không ghi dữ liệu).');
+        }
+      },
+      'Hủy'
+    );
+
+    mount(
+      previewMount,
+      summaryBar,
+      counts.errors > 0
+        ? h(
+            'div',
+            { className: 'alert alert-warning' },
+            `Phát hiện ${counts.errors} dòng lỗi (tô đỏ bên dưới). Bạn có thể sửa file rồi chọn lại, hoặc xác nhận chỉ lưu ${counts.validNew} dòng hợp lệ.`
+          )
+        : null,
+      table,
+      h('div', { className: 'import-actions-row' }, confirmBtn, cancelBtn)
+    );
+  };
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) {
+      parsedImport = null;
+      renderImportPreview();
+      return;
+    }
+    const text = await file.text();
+    const existing = await busMateApi.getSchedule();
+    parsedImport = parseAndValidateTimetableFile(file.name, text, campuses, existing);
+    renderImportPreview();
+  });
+
+  mount(
+    importPanelMount,
+    h(
+      'div',
+      { className: 'import-panel' },
+      h(
+        'div',
+        { className: 'option-header' },
+        h('h2', { style: 'margin:0;font-size:1.1rem;' }, 'Nhập thời khóa biểu từ CSV / JSON'),
+        h('button', { type: 'button', className: 'btn btn-sm btn-ghost', onclick: closeImportPanel }, 'Đóng ✕')
+      ),
+      h(
+        'p',
+        { className: 'field-hint', style: 'margin:0;' },
+        'Hỗ trợ tệp CSV (có UTF-8 BOM, tên môn chứa dấu phẩy trong ngoặc kép) và JSON. Mã cơ sở hợp lệ: SAIGON, DBP_D, UVK, THUDUC_E, HITECH_R. Thứ ISO: 1 (Thứ 2) đến 7 (Chủ nhật).'
+      ),
+      h(
+        'div',
+        { className: 'import-actions-row' },
+        h(
+          'a',
+          {
+            href: './samples/lich-hoc-mau.csv',
+            download: 'lich-hoc-mau.csv',
+            className: 'btn btn-sm btn-secondary'
+          },
+          '⬇ Tải CSV mẫu'
+        ),
+        h(
+          'a',
+          {
+            href: './samples/lich-hoc-mau.json',
+            download: 'lich-hoc-mau.json',
+            className: 'btn btn-sm btn-secondary'
+          },
+          '⬇ Tải JSON mẫu'
+        )
+      ),
+      h(
+        'div',
+        { className: 'file-drop-zone' },
+        h('label', { for: 'timetable-file-input', style: 'font-weight:700;font-size:0.88rem;' }, 'Bước 1: Chọn tệp .csv hoặc .json từ máy'),
+        fileInput
+      ),
+      previewMount
+    )
+  );
+
+  const openImportBtn = h(
+    'button',
+    {
+      type: 'button',
+      id: 'btn-open-import',
+      className: 'btn btn-transit btn-sm',
+      onclick: () => {
+        importOpen = !importOpen;
+        importPanelMount.classList.toggle('hidden', !importOpen);
+      }
+    },
+    'Nhập thời khóa biểu'
+  );
+
   const form = h(
     'form',
     {
@@ -898,7 +1235,7 @@ async function renderScheduleView(root) {
         }
       }
     },
-    h('h2', { style: 'margin:0;font-size:1.1rem;' }, 'Thêm / Sửa buổi học'),
+    h('h2', { style: 'margin:0;font-size:1.1rem;' }, 'Thêm / Sửa buổi học thủ công'),
     h('div', { className: 'field' }, h('label', { for: 'sch-subject' }, 'Tên môn học'), subjectInput),
     h(
       'div',
@@ -932,9 +1269,12 @@ async function renderScheduleView(root) {
             'div',
             {},
             h('h1', { className: 'section-title' }, 'Thời khóa biểu'),
-            h('p', { className: 'section-subtitle' }, 'Nhập lịch học theo từng thứ và cơ sở để tính tuyến tối ưu.')
-          )
+            h('p', { className: 'section-subtitle' }, 'Nhập từng buổi học hoặc tải lên hàng loạt bằng CSV/JSON.')
+          ),
+          openImportBtn
         ),
+        postImportBanner,
+        importPanelMount,
         h('div', { className: 'grid-2', style: 'align-items:start;' }, form, listWrap)
       )
     )
@@ -1359,6 +1699,16 @@ async function renderSettingsView(root) {
               { style: 'display:flex;align-items:center;gap:10px;cursor:pointer;' },
               darkCheckbox,
               h('span', {}, 'Bật chế độ tối (Dark Mode)')
+            )
+          ),
+          h(
+            'div',
+            { className: 'card form-grid' },
+            h('strong', {}, 'Thông báo & Nhắc giờ lên xe trên Website'),
+            h(
+              'p',
+              { className: 'field-hint', style: 'margin:0;' },
+              'Website hiển thị rõ giờ nên xuất phát muộn nhất và cảnh báo chuyển cơ sở gấp trực tiếp trên màn hình Đề xuất. Hiện tại website chưa hỗ trợ gửi thông báo đẩy (Web Push) khi người dùng đã đóng trình duyệt.'
             )
           ),
           h(

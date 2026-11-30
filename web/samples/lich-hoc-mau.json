@@ -1,0 +1,42 @@
+[
+  {
+    "subject_name": "Phân tích, thiết kế hệ thống thông tin",
+    "day_of_week": 2,
+    "start_time": "07:30",
+    "end_time": "09:30",
+    "campus_code": "THUDUC_E",
+    "room": "E1-04.02"
+  },
+  {
+    "subject_name": "Lập trình Web nâng cao",
+    "day_of_week": 2,
+    "start_time": "13:00",
+    "end_time": "15:00",
+    "campus_code": "SAIGON",
+    "room": "A-03.01"
+  },
+  {
+    "subject_name": "An toàn, bảo mật mạng",
+    "day_of_week": 4,
+    "start_time": "08:00",
+    "end_time": "10:00",
+    "campus_code": "UVK",
+    "room": "U-02.05"
+  },
+  {
+    "subject_name": "Thực hành Hệ thống nhúng",
+    "day_of_week": 4,
+    "start_time": "12:30",
+    "end_time": "15:00",
+    "campus_code": "HITECH_R",
+    "room": "R-01.02"
+  },
+  {
+    "subject_name": "Kỹ năng mềm cho kỹ sư",
+    "day_of_week": 5,
+    "start_time": "09:00",
+    "end_time": "11:00",
+    "campus_code": "DBP_D",
+    "room": "D-03.04"
+  }
+]

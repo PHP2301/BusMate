@@ -830,6 +830,7 @@ select {
 /* Map Container */
 .map-frame {
   width: 100%;
+  max-width: 100%;
   height: 360px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
@@ -842,6 +843,224 @@ select {
   .map-frame.map-tall {
     height: 480px;
   }
+}
+
+/* Weekly Time-Savings Summary Card */
+.stats-card {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--transit) 9%, var(--surface)),
+    color-mix(in srgb, var(--brand) 6%, var(--surface))
+  );
+  border: 1px solid color-mix(in srgb, var(--transit) 30%, var(--border));
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.stats-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stats-kpi {
+  font-family: var(--font-mono);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  font-weight: 800;
+  color: var(--transit);
+  line-height: 1.2;
+}
+
+.stats-meta {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.saving-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--transit-soft);
+  color: var(--transit);
+}
+
+.saving-pill.muted {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+/* Timetable CSV/JSON Import Panel & Responsive Preview */
+.import-panel {
+  margin-bottom: 18px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--border));
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-md);
+  display: grid;
+  gap: 14px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.import-panel > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.import-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-drop-zone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.file-drop-zone input[type="file"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.84rem;
+}
+
+.import-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preview-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.preview-table th,
+.preview-table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.preview-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+.preview-row-error {
+  background: var(--danger-bg);
+}
+
+.preview-row-dup {
+  background: var(--amber-bg);
+}
+
+.preview-error-list {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.preview-dup-note {
+  margin-top: 4px;
+  color: var(--amber);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Mobile-friendly stacked card layout for preview rows (< 760px, zero horizontal scroll) */
+@media (max-width: 759px) {
+  .preview-table,
+  .preview-table thead,
+  .preview-table tbody,
+  .preview-table tr,
+  .preview-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .preview-table thead {
+    display: none;
+  }
+
+  .preview-table tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: var(--surface);
+  }
+
+  .preview-table tr.preview-row-error {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+  }
+
+  .preview-table tr.preview-row-dup {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+  }
+
+  .preview-table td {
+    border: none;
+    padding: 3px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    word-break: break-word;
+  }
+
+  .preview-table td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    flex: 0 0 auto;
+  }
+
+  .preview-table td[data-label="Trạng thái"] {
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+  }
+}
+
+html,
+body {
+  overflow-x: hidden;
 }
 
 /* Skeleton Loader */

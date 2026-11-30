@@ -1,4 +1,5 @@
 import { APP_CONFIG } from '../config.js';
+import { makeScheduleKey } from './importer.js';
 import { clampBufferMinutes, parseTimeToMinutes } from './utils.js';
 
 const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v1';
@@ -6,13 +7,23 @@ const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v1';
 // Pinned supabase-js CDN module (loaded lazily only in Live Supabase mode)
 const SUPABASE_ESM_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
+// Routing constants mirroring public.get_routing_config() in 0001_extensions_and_utils.sql
+const ROUTING_CFG = Object.freeze({
+  WALK_SPEED_KMH: 4.5,
+  DETOUR_FACTOR: 1.3,
+  BUS_SPEED_KMH: 18.0,
+  MAX_WALK_METERS: 800.0,
+  SAME_CAMPUS_WALK_MIN: 5
+});
+
 export const DEMO_SCENARIOS = Object.freeze([
-  { id: 'with_routes', label: 'Có tuyến + 2 dự phòng', file: 'recommend_with_routes.json' },
-  { id: 'late_risk', label: 'Cảnh báo trễ & Không tuyến thẳng', file: 'recommend_late_risk_warning.json' },
-  { id: 'same_campus', label: 'Cùng cơ sở (Đi bộ)', file: 'recommend_same_campus.json' },
-  { id: 'outside_hours', label: 'Ngoài giờ hoạt động', file: 'recommend_outside_operating_hours.json' },
-  { id: 'no_route', label: 'Không có trạm trong 800m', file: 'recommend_no_route_found.json' },
-  { id: 'no_home', label: 'Chưa đặt nhà mặc định', file: 'recommend_no_default_home.json' }
+  { id: 'live_demo_schedule', label: 'Theo lịch học & nơi ở của bạn', file: null },
+  { id: 'with_routes', label: 'Mẫu: Có tuyến + 2 dự phòng', file: 'recommend_with_routes.json' },
+  { id: 'late_risk', label: 'Mẫu: Cảnh báo trễ & Không tuyến thẳng', file: 'recommend_late_risk_warning.json' },
+  { id: 'same_campus', label: 'Mẫu: Cùng cơ sở (Đi bộ)', file: 'recommend_same_campus.json' },
+  { id: 'outside_hours', label: 'Mẫu: Ngoài giờ hoạt động', file: 'recommend_outside_operating_hours.json' },
+  { id: 'no_route', label: 'Mẫu: Không có trạm trong 800m', file: 'recommend_no_route_found.json' },
+  { id: 'no_home', label: 'Mẫu: Chưa đặt nhà mặc định', file: 'recommend_no_default_home.json' }
 ]);
 
 let supabaseClient = null;
@@ -38,6 +49,23 @@ async function getSupabase() {
     supabaseClient = mod.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
   }
   return supabaseClient;
+}
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function minutesToPgTime(totalMin) {
+  if (!Number.isFinite(totalMin) || totalMin < 0) return null;
+  const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const mm = String(totalMin % 60).padStart(2, '0');
+  return `${hh}:${mm}:00`;
 }
 
 function getDefaultDemoState() {
@@ -111,7 +139,7 @@ function writeDemoState(next) {
   try {
     localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Ignore storage quota errors in restricted browsing modes
+    // Ignore storage quota errors
   }
 }
 
@@ -134,10 +162,7 @@ function adjustFixtureBuffer(fixtureData, targetBuffer) {
       session.required_minutes = session.best_option.total_minutes;
       const startMin = parseTimeToMinutes(session.start_time);
       if (startMin !== null && startMin - session.best_option.total_minutes >= 0) {
-        const dep = startMin - session.best_option.total_minutes;
-        const hh = String(Math.floor(dep / 60)).padStart(2, '0');
-        const mm = String(dep % 60).padStart(2, '0');
-        session.latest_departure_time = `${hh}:${mm}:00`;
+        session.latest_departure_time = minutesToPgTime(startMin - session.best_option.total_minutes);
       }
       if (session.origin && session.origin.type === 'previous_campus' && session.gap_minutes !== null) {
         session.late_risk_warning = session.gap_minutes < session.required_minutes;
@@ -145,6 +170,287 @@ function adjustFixtureBuffer(fixtureData, targetBuffer) {
     }
   }
   return fixtureData;
+}
+
+/**
+ * Local Demo engine mirroring SQL recommend_routes(p_day_of_week, p_buffer_minutes)
+ * so user-imported schedules and user-picked home locations work end-to-end in Demo Mode.
+ */
+async function computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes) {
+  const state = readDemoState();
+  const [campuses, routes, allStops] = await Promise.all([
+    loadFixture('campuses.json'),
+    loadFixture('bus_routes.json'),
+    loadFixture('bus_stops.json')
+  ]);
+
+  const effectiveBuffer = clampBufferMinutes(
+    bufferMinutes !== null && bufferMinutes !== undefined
+      ? bufferMinutes
+      : state.profile.buffer_minutes
+  );
+
+  const campusById = new Map(campuses.map((c) => [c.id, c]));
+  const stopsByRouteCode = new Map();
+  for (const stop of allStops) {
+    if (!stopsByRouteCode.has(stop.route_code)) {
+      stopsByRouteCode.set(stop.route_code, []);
+    }
+    stopsByRouteCode.get(stop.route_code).push(stop);
+  }
+  for (const list of stopsByRouteCode.values()) {
+    list.sort((a, b) => a.stop_order - b.stop_order);
+  }
+
+  const defaultHome = state.places.find((p) => p.is_default) || null;
+  const dayClasses = state.schedule
+    .filter((s) => Number(s.day_of_week) === Number(dayOfWeek))
+    .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.end_time.localeCompare(b.end_time));
+
+  const sessions = [];
+  let prevCampus = null;
+  let prevEndMin = null;
+
+  for (const cls of dayClasses) {
+    const destCampus = campusById.get(cls.campus_id);
+    if (!destCampus) continue;
+
+    const classStartMin = parseTimeToMinutes(cls.start_time);
+    const classEndMin = parseTimeToMinutes(cls.end_time);
+
+    if (!prevCampus && !defaultHome) {
+      sessions.push({
+        schedule_id: cls.id,
+        subject_name: cls.subject_name,
+        start_time: cls.start_time,
+        end_time: cls.end_time,
+        room: cls.room || null,
+        origin: null,
+        destination_campus: destCampus,
+        same_campus: false,
+        best_option: null,
+        backup_options: [],
+        latest_departure_time: null,
+        late_risk_warning: false,
+        gap_minutes: null,
+        required_minutes: null,
+        reason: 'no_default_home'
+      });
+      prevCampus = destCampus;
+      prevEndMin = classEndMin;
+      continue;
+    }
+
+    const origin = prevCampus
+      ? {
+          type: 'previous_campus',
+          label: prevCampus.name,
+          lat: prevCampus.lat,
+          lng: prevCampus.lng,
+          is_verified: prevCampus.is_verified
+        }
+      : {
+          type: 'home',
+          label: defaultHome.label,
+          lat: Number(defaultHome.lat),
+          lng: Number(defaultHome.lng),
+          is_verified: true
+        };
+
+    const gapMinutes = prevCampus ? classStartMin - prevEndMin : null;
+    const sameCampus = Boolean(prevCampus && prevCampus.id === destCampus.id);
+
+    if (sameCampus) {
+      const walkMin = ROUTING_CFG.SAME_CAMPUS_WALK_MIN;
+      sessions.push({
+        schedule_id: cls.id,
+        subject_name: cls.subject_name,
+        start_time: cls.start_time,
+        end_time: cls.end_time,
+        room: cls.room || null,
+        origin,
+        destination_campus: destCampus,
+        same_campus: true,
+        best_option: {
+          mode: 'walk_only',
+          route_id: null,
+          route_code: null,
+          route_name: null,
+          source_note: null,
+          board_stop: null,
+          alight_stop: null,
+          walk_to_stop_minutes: 0,
+          wait_minutes: 0,
+          in_vehicle_minutes: 0,
+          walk_to_campus_minutes: walkMin,
+          buffer_minutes: 0,
+          total_walk_minutes: walkMin,
+          total_minutes: walkMin,
+          is_sample_data: !destCampus.is_verified
+        },
+        backup_options: [],
+        latest_departure_time: minutesToPgTime(classStartMin - walkMin),
+        late_risk_warning: false,
+        gap_minutes: gapMinutes,
+        required_minutes: walkMin,
+        reason: null
+      });
+      prevCampus = destCampus;
+      prevEndMin = classEndMin;
+      continue;
+    }
+
+    let nearbyCandidateCount = 0;
+    const bestPerRoute = [];
+
+    for (const route of routes) {
+      const stops = stopsByRouteCode.get(route.route_code) || [];
+      const firstTripMin = parseTimeToMinutes(route.first_trip_time);
+      const lastTripMin = parseTimeToMinutes(route.last_trip_time);
+      const waitMin = Math.ceil(route.headway_minutes / 2);
+
+      let bestPairForRoute = null;
+
+      for (let i = 0; i < stops.length; i++) {
+        const bs = stops[i];
+        const walkToStopM = haversineMeters(origin.lat, origin.lng, bs.lat, bs.lng);
+        if (walkToStopM > ROUTING_CFG.MAX_WALK_METERS) continue;
+
+        let busMeters = 0;
+        for (let j = i + 1; j < stops.length; j++) {
+          busMeters += haversineMeters(
+            stops[j - 1].lat,
+            stops[j - 1].lng,
+            stops[j].lat,
+            stops[j].lng
+          );
+          const as = stops[j];
+          const walkToCampusM = haversineMeters(as.lat, as.lng, destCampus.lat, destCampus.lng);
+          if (walkToCampusM > ROUTING_CFG.MAX_WALK_METERS) continue;
+
+          nearbyCandidateCount++;
+
+          const walkToStopMin = Math.max(
+            0,
+            Math.ceil(((walkToStopM * ROUTING_CFG.DETOUR_FACTOR) / 1000 / ROUTING_CFG.WALK_SPEED_KMH) * 60)
+          );
+          const walkToCampusMin = Math.max(
+            0,
+            Math.ceil(((walkToCampusM * ROUTING_CFG.DETOUR_FACTOR) / 1000 / ROUTING_CFG.WALK_SPEED_KMH) * 60)
+          );
+          const inVehicleMin = Math.max(
+            1,
+            Math.ceil(((busMeters * ROUTING_CFG.DETOUR_FACTOR) / 1000 / ROUTING_CFG.BUS_SPEED_KMH) * 60)
+          );
+          const totalWalkMin = walkToStopMin + walkToCampusMin;
+          const totalMin = walkToStopMin + waitMin + inVehicleMin + walkToCampusMin + effectiveBuffer;
+          const depMin = classStartMin - totalMin;
+          const estBoardMin = depMin + walkToStopMin;
+
+          if (depMin < 0 || estBoardMin < firstTripMin || estBoardMin > lastTripMin) {
+            continue;
+          }
+
+          const candidate = {
+            mode: 'bus',
+            route_id: route.id,
+            route_code: route.route_code,
+            route_name: route.name,
+            source_note: route.source_note,
+            board_stop: {
+              ...bs,
+              distance_meters: Number(walkToStopM.toFixed(1))
+            },
+            alight_stop: {
+              ...as,
+              distance_meters: Number(walkToCampusM.toFixed(1))
+            },
+            walk_to_stop_minutes: walkToStopMin,
+            wait_minutes: waitMin,
+            in_vehicle_minutes: inVehicleMin,
+            walk_to_campus_minutes: walkToCampusMin,
+            buffer_minutes: effectiveBuffer,
+            total_walk_minutes: totalWalkMin,
+            total_minutes: totalMin,
+            is_sample_data:
+              !bs.is_verified || !as.is_verified || !destCampus.is_verified || !origin.is_verified,
+            _walkMetersSum: walkToStopM + walkToCampusM
+          };
+
+          if (
+            !bestPairForRoute ||
+            candidate.total_minutes < bestPairForRoute.total_minutes ||
+            (candidate.total_minutes === bestPairForRoute.total_minutes &&
+              candidate.total_walk_minutes < bestPairForRoute.total_walk_minutes) ||
+            (candidate.total_minutes === bestPairForRoute.total_minutes &&
+              candidate.total_walk_minutes === bestPairForRoute.total_walk_minutes &&
+              candidate._walkMetersSum < bestPairForRoute._walkMetersSum)
+          ) {
+            bestPairForRoute = candidate;
+          }
+        }
+      }
+
+      if (bestPairForRoute) {
+        bestPerRoute.push(bestPairForRoute);
+      }
+    }
+
+    bestPerRoute.sort(
+      (a, b) =>
+        a.total_minutes - b.total_minutes ||
+        a.total_walk_minutes - b.total_walk_minutes ||
+        a._walkMetersSum - b._walkMetersSum ||
+        a.route_code.localeCompare(b.route_code)
+    );
+
+    const top3 = bestPerRoute.slice(0, 3).map(({ _walkMetersSum, ...clean }) => clean);
+    const bestOption = top3[0] || null;
+    const backupOptions = top3.slice(1);
+    const requiredMinutes = bestOption ? bestOption.total_minutes : null;
+    const latestDepartureTime = bestOption ? minutesToPgTime(classStartMin - bestOption.total_minutes) : null;
+    const lateRiskWarning =
+      origin.type === 'previous_campus'
+        ? bestOption
+          ? gapMinutes < requiredMinutes
+          : true
+        : false;
+    const reason = bestOption
+      ? null
+      : nearbyCandidateCount > 0
+        ? 'outside_operating_hours'
+        : 'no_route_found';
+
+    sessions.push({
+      schedule_id: cls.id,
+      subject_name: cls.subject_name,
+      start_time: cls.start_time,
+      end_time: cls.end_time,
+      room: cls.room || null,
+      origin,
+      destination_campus: destCampus,
+      same_campus: false,
+      best_option: bestOption,
+      backup_options: backupOptions,
+      latest_departure_time: latestDepartureTime,
+      late_risk_warning: lateRiskWarning,
+      gap_minutes: gapMinutes,
+      required_minutes: requiredMinutes,
+      reason
+    });
+
+    prevCampus = destCampus;
+    prevEndMin = classEndMin;
+  }
+
+  return {
+    day_of_week: Number(dayOfWeek),
+    timezone: APP_CONFIG.TIMEZONE,
+    effective_buffer_minutes: effectiveBuffer,
+    has_default_home: Boolean(defaultHome),
+    direct_routes_only: true,
+    sessions
+  };
 }
 
 export const busMateApi = {
@@ -307,7 +613,6 @@ export const busMateApi = {
     const session = await this.getSession();
     if (!session) throw new Error('Vui lòng đăng nhập.');
 
-    // Clear existing default place before inserting a new default to respect unique partial index
     if (placeInput.is_default) {
       await sb
         .from('saved_places')
@@ -350,7 +655,7 @@ export const busMateApi = {
       const campuses = await this.getCampuses();
       const campusMap = new Map(campuses.map((c) => [c.id, c]));
       return state.schedule
-        .filter((s) => (dayOfWeek ? s.day_of_week === dayOfWeek : true))
+        .filter((s) => (dayOfWeek ? Number(s.day_of_week) === Number(dayOfWeek) : true))
         .map((s) => ({ ...s, campuses: campusMap.get(s.campus_id) || null }))
         .sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time));
     }
@@ -372,7 +677,7 @@ export const busMateApi = {
       if (item.id) {
         state.schedule = state.schedule.map((s) => (s.id === item.id ? { ...s, ...item } : s));
       } else {
-        state.schedule.push({ ...item, id: `sched-${Date.now()}` });
+        state.schedule.push({ ...item, id: `sched-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
       }
       writeDemoState(state);
       return item;
@@ -409,6 +714,75 @@ export const busMateApi = {
       .single();
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Idempotent batch import for validated CSV/JSON timetable items.
+   * Re-checks latest existing schedule right before writing so double-clicks
+   * or re-importing the same file never creates duplicate rows.
+   */
+  async importSchedules(validItems) {
+    const existing = await this.getSchedule();
+    const existingKeys = new Set(existing.map(makeScheduleKey));
+    const toInsert = [];
+    let skippedDuplicates = 0;
+
+    for (const item of validItems || []) {
+      const key = makeScheduleKey(item);
+      if (existingKeys.has(key)) {
+        skippedDuplicates++;
+        continue;
+      }
+      existingKeys.add(key);
+      toInsert.push(item);
+    }
+
+    if (toInsert.length === 0) {
+      return { insertedCount: 0, skippedDuplicates, importedDays: [] };
+    }
+
+    if (APP_CONFIG.IS_DEMO_MODE) {
+      const state = readDemoState();
+      const baseTs = Date.now();
+      toInsert.forEach((item, idx) => {
+        state.schedule.push({
+          id: `sched-imp-${baseTs}-${idx}`,
+          subject_name: item.subject_name,
+          day_of_week: Number(item.day_of_week),
+          start_time: item.start_time,
+          end_time: item.end_time,
+          campus_id: item.campus_id,
+          room: item.room || ''
+        });
+      });
+      writeDemoState(state);
+    } else {
+      const sb = await getSupabase();
+      const session = await this.getSession();
+      if (!session) throw new Error('Vui lòng đăng nhập trước khi nhập thời khóa biểu.');
+
+      const rows = toInsert.map((item) => ({
+        user_id: session.user.id,
+        subject_name: item.subject_name,
+        day_of_week: Number(item.day_of_week),
+        start_time: item.start_time,
+        end_time: item.end_time,
+        campus_id: item.campus_id,
+        room: item.room || null
+      }));
+
+      const { error } = await sb.from('class_schedule').insert(rows);
+      if (error) throw error;
+    }
+
+    const importedDays = Array.from(new Set(toInsert.map((i) => Number(i.day_of_week)))).sort(
+      (a, b) => a - b
+    );
+    return {
+      insertedCount: toInsert.length,
+      skippedDuplicates,
+      importedDays
+    };
   },
 
   async deleteSchedule(id) {
@@ -476,13 +850,16 @@ export const busMateApi = {
 
   /**
    * Calls POST /rest/v1/rpc/recommend_routes (v1) in Live mode,
-   * or loads the matching canonical fixture JSON in Demo mode.
+   * or computes from local Demo state / canonical fixture JSON in Demo mode.
    */
-  async recommendRoutes(dayOfWeek, bufferMinutes = null, demoScenarioId = 'with_routes') {
+  async recommendRoutes(dayOfWeek, bufferMinutes = null, demoScenarioId = 'live_demo_schedule') {
     if (APP_CONFIG.IS_DEMO_MODE) {
+      if (!demoScenarioId || demoScenarioId === 'live_demo_schedule') {
+        return computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes);
+      }
       const state = readDemoState();
       const chosen =
-        DEMO_SCENARIOS.find((s) => s.id === demoScenarioId) || DEMO_SCENARIOS[0];
+        DEMO_SCENARIOS.find((s) => s.id === demoScenarioId && s.file) || DEMO_SCENARIOS[1];
       const raw = await loadFixture(chosen.file);
       const effectiveBuf =
         bufferMinutes !== null ? bufferMinutes : state.profile.buffer_minutes;
@@ -499,5 +876,27 @@ export const busMateApi = {
     const { data, error } = await sb.rpc('recommend_routes', payload);
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Fetches recommendations across all active days in the student's weekly timetable
+   * for weekly time-savings statistics (each session deduplicated by schedule_id).
+   */
+  async getWeeklyRecommendations(demoScenarioId = 'live_demo_schedule') {
+    if (APP_CONFIG.IS_DEMO_MODE && demoScenarioId && demoScenarioId !== 'live_demo_schedule') {
+      const single = await this.recommendRoutes(1, null, demoScenarioId);
+      return [single];
+    }
+
+    const allSchedule = await this.getSchedule();
+    const activeDays = Array.from(
+      new Set(allSchedule.map((s) => Number(s.day_of_week)).filter((d) => d >= 1 && d <= 7))
+    ).sort((a, b) => a - b);
+
+    if (activeDays.length === 0) return [];
+
+    return Promise.all(
+      activeDays.map((day) => this.recommendRoutes(day, null, 'live_demo_schedule'))
+    );
   }
 };
