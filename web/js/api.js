@@ -557,27 +557,49 @@ export const busMateApi = {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return loadFixture('campuses.json');
     }
-    const sb = await getSupabase();
-    const { data, error } = await sb.from('campuses').select('*').order('code', { ascending: true });
-    if (error) throw error;
-    return data || [];
+    try {
+      const sb = await getSupabase();
+      const { data, error } = await sb.from('campuses').select('*').order('code', { ascending: true });
+      if (error) throw error;
+      return data || [];
+    } catch {
+      // Graceful fallback to static campuses fixture if unauthenticated or network failure
+      return loadFixture('campuses.json');
+    }
   },
 
   async getBusRoutes() {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return loadFixture('bus_routes.json');
     }
-    const sb = await getSupabase();
-    const { data, error } = await sb
-      .from('bus_routes')
-      .select('*')
-      .order('route_code', { ascending: true });
-    if (error) throw error;
-    return data || [];
+    try {
+      const sb = await getSupabase();
+      const { data, error } = await sb
+        .from('bus_routes')
+        .select('*')
+        .order('route_code', { ascending: true });
+      if (error) throw error;
+      return data || [];
+    } catch {
+      return loadFixture('bus_routes.json');
+    }
   },
 
   async getSavedPlaces() {
     if (APP_CONFIG.IS_DEMO_MODE) {
+      return readDemoState().places;
+    }
+    const session = await this.getSession();
+    if (!session) return [];
+    const sb = await getSupabase();
+    const { data, error } = await sb
+      .from('saved_places')
+      .select('*')
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  },
       return readDemoState().places;
     }
     const sb = await getSupabase();
@@ -659,6 +681,8 @@ export const busMateApi = {
         .map((s) => ({ ...s, campuses: campusMap.get(s.campus_id) || null }))
         .sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time));
     }
+    const session = await this.getSession();
+    if (!session) return [];
     const sb = await getSupabase();
     let query = sb
       .from('class_schedule')
@@ -806,6 +830,8 @@ export const busMateApi = {
         .filter((id) => routeMap.has(id))
         .map((id) => ({ id: `fav-${id}`, route_id: id, bus_routes: routeMap.get(id) }));
     }
+    const session = await this.getSession();
+    if (!session) return [];
     const sb = await getSupabase();
     const { data, error } = await sb
       .from('favorite_routes')
@@ -866,6 +892,12 @@ export const busMateApi = {
       const adjusted = adjustFixtureBuffer(raw, effectiveBuf);
       adjusted.day_of_week = dayOfWeek;
       return adjusted;
+    }
+
+    const session = await this.getSession();
+    if (!session) {
+      // Unauthenticated in Live mode: fall back to calculating from demo state so visitors can preview
+      return computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes);
     }
 
     const sb = await getSupabase();

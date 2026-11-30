@@ -1740,34 +1740,55 @@ async function renderRoute() {
   const routeKey = rawHash.split('?')[0] || '';
   updateActiveNav(routeKey || 'landing');
 
-  switch (routeKey) {
-    case '':
-      await renderLandingView(root);
-      break;
-    case 'auth':
-      await renderAuthView(root);
-      break;
-    case 'dashboard':
-      await renderDashboardView(root);
-      break;
-    case 'schedule':
-      await renderScheduleView(root);
-      break;
-    case 'places':
-      await renderPlacesView(root);
-      break;
-    case 'map':
-      await renderMapView(root);
-      break;
-    case 'favorites':
-      await renderFavoritesView(root);
-      break;
-    case 'settings':
-      await renderSettingsView(root);
-      break;
-    default:
-      window.location.hash = '#/';
-      break;
+  try {
+    switch (routeKey) {
+      case '':
+        await renderLandingView(root);
+        break;
+      case 'auth':
+        await renderAuthView(root);
+        break;
+      case 'dashboard':
+        await renderDashboardView(root);
+        break;
+      case 'schedule':
+        await renderScheduleView(root);
+        break;
+      case 'places':
+        await renderPlacesView(root);
+        break;
+      case 'map':
+        await renderMapView(root);
+        break;
+      case 'favorites':
+        await renderFavoritesView(root);
+        break;
+      case 'settings':
+        await renderSettingsView(root);
+        break;
+      default:
+        window.location.hash = '#/';
+        break;
+    }
+  } catch (err) {
+    console.error('[renderRoute error]', err);
+    root.innerHTML = '';
+    root.appendChild(
+      h(
+        'div',
+        { className: 'container', style: 'padding: 2.5rem 0;' },
+        h(
+          'div',
+          { className: 'card alert alert-warning' },
+          h('h2', { style: 'margin-top:0;font-size:1.25rem;' }, 'Chưa thể tải dữ liệu trang'),
+          h('p', {}, err?.message || 'Đã xảy ra lỗi kết nối khi tải trang.'),
+          h('div', { style: 'margin-top:1rem;display:flex;gap:0.75rem;' },
+            h('a', { href: '#/', className: 'btn btn-primary btn-sm' }, 'Về trang chủ'),
+            h('a', { href: '#/auth', className: 'btn btn-secondary btn-sm' }, 'Đăng nhập tài khoản')
+          )
+        )
+      )
+    );
   }
 }
 
