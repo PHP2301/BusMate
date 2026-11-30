@@ -2,7 +2,7 @@
 
 > **Đơn vị phát triển:** NextGen Minds – Nhóm 1  
 > **Phạm vi sản phẩm:** Website responsive (Web-Only) dùng chung cho máy tính và trình duyệt điện thoại  
-> **Trạng thái:** Đang hoàn thiện Giai đoạn 4 (Nhập TKB CSV/JSON, Thống kê tiết kiệm & Kiểm thử toàn diện)
+> **Trạng thái:** Hoàn thành Giai đoạn 5 (Cấu hình Vercel, Supabase Cloud & Sẵn sàng Bàn giao Sản phẩm)
 
 Website hỗ trợ sinh viên **Đại học Công nghệ TP.HCM (HUTECH)** tra cứu tuyến xe buýt tối ưu theo thời khóa biểu khi di chuyển từ nhà đến trường và giữa **5 cơ sở đào tạo**, tính giờ xuất phát muộn nhất, cảnh báo sớm nguy cơ trễ khi chuyển cơ sở gấp và ước tính thời gian tiết kiệm theo tuần.
 
@@ -37,6 +37,7 @@ Sau đó truy cập `http://127.0.0.1:4173` bằng trình duyệt máy tính ho�
 
 ## Tài liệu Quan trọng
 
+- [Kịch bản thuyết trình & trình diễn sản phẩm (Demo Script)](docs/demo-script.md)
 - [Hướng dẫn thiết lập Supabase, khóa bí mật & Vercel](docs/setup-keys.md)
 - [Hợp đồng API v1](docs/api.md)
 - [Kiến trúc hệ thống](docs/architecture.md)

@@ -70,12 +70,15 @@ npm test
 
 ## Bước 5: Thêm Biến Môi trường trên Vercel (Deploy Web ở Giai đoạn 5)
 
-1. Truy cập [Vercel Dashboard](https://vercel.com/dashboard) → **Add New... → Project** → chọn repository.
-2. Cấu hình:
-   - **Root Directory:** `web`
+1. Truy cập [Vercel Dashboard](https://vercel.com/dashboard) → **Add New... → Project** → chọn repository `https://github.com/PHP2301/BusMate`.
+2. Cấu hình Project:
    - **Framework Preset:** `Other`
-3. Thêm đúng 2 biến môi trường cho `Production` và `Preview`:
-   - `SUPABASE_URL` = `https://<project-ref>.supabase.co`
-   - `SUPABASE_ANON_KEY` = `<your-anon-key>`
-4. **Không** thêm `SUPABASE_SERVICE_ROLE_KEY`.
-5. Sau khi deploy, vào Supabase Dashboard → **Authentication → URL Configuration** để thêm URL Vercel vào **Site URL** và **Redirect URLs**.
+   - **Root Directory:** Có thể để mặc định `./` (dự án đã có `vercel.json` ở thư mục gốc tự động trỏ vào `/web`) hoặc chọn thư mục `web/`.
+   - **Build Command:** `node web/scripts/generate-config.mjs` (nếu để root) hoặc `node scripts/generate-config.mjs` (nếu chọn root là `web`).
+   - **Output Directory:** `web` (nếu root `./`) hoặc `.` (nếu root `web`).
+3. Thêm đúng 2 biến môi trường tại mục **Environment Variables** (chọn cho cả `Production`, `Preview`, `Development`):
+   - `SUPABASE_URL` = `https://whlzavdbivrwrrvufzgf.supabase.co`
+   - `SUPABASE_ANON_KEY` = `sb_publishable_b7uGdbQZh_TcKSXgCEWtRw_BttFNg5K`
+4. **Tuyệt đối không** thêm `SUPABASE_SERVICE_ROLE_KEY` hay bất kỳ mật khẩu database nào.
+5. Nhấn **Deploy** và chờ khoảng 30-45 giây để nhận URL chính thức dạng `https://bus-mate-....vercel.app`.
+6. Sau khi có domain Vercel, vào Supabase Dashboard → **Authentication → URL Configuration** để thêm URL Vercel vào **Site URL** và **Redirect URLs** (để hỗ trợ xác thực tài khoản).
