@@ -600,17 +600,6 @@ export const busMateApi = {
     if (error) throw error;
     return data || [];
   },
-      return readDemoState().places;
-    }
-    const sb = await getSupabase();
-    const { data, error } = await sb
-      .from('saved_places')
-      .select('*')
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return data || [];
-  },
 
   async savePlace(placeInput) {
     if (APP_CONFIG.IS_DEMO_MODE) {
