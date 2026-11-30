@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../config.js';
 import { busMateApi, DEMO_SCENARIOS } from './api.js';
+import { HUTECH_BOOKMARKLET_HREF } from './bookmarklet.js';
 import { parseAndValidateTimetableFile } from './importer.js';
 import { renderPlacePickerMap, renderRouteMap } from './map.js';
 import { computeSessionSaving, computeWeeklySavings } from './stats.js';
@@ -1169,6 +1170,67 @@ async function renderScheduleView(root) {
       ),
       h(
         'div',
+        {
+          className: 'card',
+          style: 'background: var(--color-surface-card); border-left: 4px solid var(--color-brand); margin-top: 10px; margin-bottom: 12px;'
+        },
+        h('h3', { style: 'margin: 0 0 6px 0; font-size: 0.98rem;' }, '⚡ Đồng bộ 1-click từ Cổng Học vụ HUTECH (Bookmarklet)'),
+        h(
+          'p',
+          { className: 'field-hint', style: 'margin: 0 0 10px 0;' },
+          'Kéo nút màu xanh bên dưới thả vào thanh Dấu trang (Bookmarks bar). Khi mở xem Thời khóa biểu trên hocvudientu.hutech.edu.vn, chỉ cần bấm vào bookmark đó để nạp lịch tự động!'
+        ),
+        h(
+          'div',
+          { className: 'import-actions-row' },
+          h(
+            'a',
+            {
+              href: HUTECH_BOOKMARKLET_HREF,
+              className: 'btn btn-sm btn-primary',
+              title: 'Kéo nút này thả lên thanh Dấu trang của trình duyệt'
+            },
+            '🚌 Lấy TKB HUTECH (Kéo lên thanh Dấu trang)'
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-sm btn-secondary',
+              onclick: async () => {
+                await navigator.clipboard.writeText(HUTECH_BOOKMARKLET_HREF);
+                showToast('Đã sao chép mã Bookmarklet! Tạo một Bookmark mới trên trình duyệt và dán mã này vào.');
+              }
+            },
+            '📋 Sao chép mã Bookmarklet'
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-sm btn-secondary',
+              onclick: async () => {
+                try {
+                  const clipText = await navigator.clipboard.readText();
+                  if (!clipText || (!clipText.includes('{') && !clipText.includes('['))) {
+                    showToast('Bộ nhớ tạm không chứa dữ liệu JSON thời khóa biểu.');
+                    return;
+                  }
+                  const existing = await busMateApi.getSchedule();
+                  parsedImport = parseAndValidateTimetableFile('clipboard.json', clipText, campuses, existing);
+                  renderImportPreview();
+                  showToast('Đã nạp thời khóa biểu từ bộ nhớ tạm!');
+                } catch {
+                  showToast('Vui lòng cấp quyền truy cập bộ nhớ tạm hoặc chọn tệp bên dưới.');
+                }
+              }
+            },
+            '📋 Dán JSON từ Clipboard'
+          )
+        )
+      ),
+      h(
+        'div',
         { className: 'import-actions-row' },
         h(
           'a',
@@ -1292,6 +1354,26 @@ async function renderScheduleView(root) {
   );
 
   await refreshList();
+
+  // Handle auto-sync from HUTECH Bookmarklet URL parameter (?sync=...)
+  const hashParts = (window.location.hash || '').split('?');
+  if (hashParts.length > 1) {
+    const params = new URLSearchParams(hashParts[1]);
+    const syncParam = params.get('sync');
+    if (syncParam) {
+      try {
+        const decoded = decodeURIComponent(escape(atob(decodeURIComponent(syncParam))));
+        importOpen = true;
+        importPanelMount.classList.remove('hidden');
+        const existing = await busMateApi.getSchedule();
+        parsedImport = parseAndValidateTimetableFile('hutech-sync.json', decoded, campuses, existing);
+        renderImportPreview();
+        showToast('Đã nhận thời khóa biểu tự động từ Cổng Học vụ HUTECH!');
+      } catch (e) {
+        console.warn('[Sync parse error]', e);
+      }
+    }
+  }
 }
 
 /* ==========================================================================
