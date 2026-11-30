@@ -1,26 +1,27 @@
 ---
-description: Quy trình kiểm tra và build các thành phần monorepo (Supabase SQL, Web static, Android Java).
+description: Quy trình kiểm tra và chuẩn bị build cho monorepo Web-Only (Supabase SQL + Web static).
 ---
 
-# Workflow: Build & Validation
+# Workflow: Build & Validation (Web-Only)
 
 ## 1. Kiểm tra Bảo mật (Security Pre-check)
-1. Kiểm tra `.gitignore` có chứa `.env`, `web/.env`, `local.properties`, `android/local.properties`.
+1. Kiểm tra `.gitignore` có chứa `.env`, `web/.env`, `web/runtime-env.js`.
 2. Quét mã nguồn đảm bảo không có chuỗi `service_role` hoặc khóa thật bị hard-code.
 
 ## 2. Kiểm tra Backend (`/supabase`)
-1. Rà soát thứ tự file trong `supabase/migrations/` và cú pháp SQL.
-2. Nếu có Supabase CLI local: chạy kiểm tra migration & `seed.sql` trên instance local.
+1. Rà soát thứ tự file trong `supabase/migrations/` (`0001`..`0004`, chỉ thêm mới, không `DROP`).
+2. Chạy bộ kiểm thử PGlite cục bộ:
+   ```powershell
+   cd supabase/tests
+   npm test
+   ```
 
 ## 3. Kiểm tra Web (`/web`)
-1. Xác minh `web/config.js` tồn tại và chứa `APP_NAME`.
-2. Nếu có script sinh cấu hình từ biến môi trường (`web/scripts/generate-env.mjs`): chạy thử với giá trị placeholder để đảm bảo không lỗi cú pháp.
-3. Kiểm tra cú pháp JS (`node --check` cho các file `.js`).
-
-## 4. Build Android (`/android`)
-1. Đảm bảo có `android/local.properties` (tạo từ `android/local.properties.example` ở môi trường local, không commit).
-2. Chạy lệnh build trong thư mục `android/`:
+1. Sinh file cấu hình runtime từ `web/.env` (hoặc chế độ Demo nếu chưa có khóa):
    ```powershell
-   .\gradlew.bat assembleDebug
+   node web/scripts/generate-config.mjs
    ```
-3. Xác nhận không có file `.kt` và quá trình biên dịch Java hoàn tất không lỗi.
+2. Xác minh `web/config.js` chứa `APP_NAME` tập trung và kiểm tra cú pháp toàn bộ ES modules:
+   ```powershell
+   Get-ChildItem web/js/*.js, web/config.js, web/scripts/*.mjs | ForEach-Object { node --check $_.FullName }
+   ```

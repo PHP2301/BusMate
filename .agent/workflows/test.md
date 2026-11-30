@@ -1,30 +1,21 @@
 ---
-description: Quy trình kiểm thử tổng hợp cho Backend (thuật toán recommend_routes), Android (Java) và Web (browser subagent).
+description: Quy trình kiểm thử tổng hợp cho Backend (PGlite) và Website HUTECH BusMate trên desktop và trình duyệt điện thoại.
 ---
 
-# Workflow: Testing & Verification
+# Workflow: Testing & Verification (Web-Only)
 
-## 1. Unit Test Backend (`/supabase/tests`)
-1. Chạy bộ test kiểm chứng thuật toán `recommend_routes`:
-   - Buổi học đầu tiên trong ngày xuất phát từ `saved_places` (nhà).
-   - Chuyển cơ sở giữa 2 buổi đủ thời gian → `late_risk_warning = false`.
-   - Chuyển cơ sở giữa 2 buổi không đủ thời gian → `late_risk_warning = true` + đúng `shortfall_minutes`.
-   - Hai buổi liên tiếp cùng cơ sở → `same_campus = true`.
-   - Kiểm tra `buffer_minutes`: mặc định (`10`), giá trị biên (`5`, `20`), và giá trị từ `profiles.buffer_minutes`.
-   - Kiểm tra trả về `best_option`, `latest_departure_time` và tối đa 2 `backup_options`.
-   - Kiểm tra cờ `contains_unverified_data` khi `is_verified = false`.
+## 1. Unit Test Backend (`/supabase/tests` – PGlite)
+1. Chạy `npm test` trong `supabase/tests` để xác minh:
+   - Schema, `CHECK`, trigger tạo `profiles`, dữ liệu mẫu `seed.sql` (`is_verified = false`).
+   - RPC `recommend_routes`: buổi đầu từ nhà, chuyển cơ sở đủ/thiếu giờ (`late_risk_warning`), cùng cơ sở, ngoài giờ hoạt động, không có trạm trong 800 m, `buffer_minutes` kẹp `[5, 20]`, tie-breaker.
+   - RLS: cách ly User A / User B; client không ghi được `campuses`, `bus_routes`, `bus_stops`.
 
-## 2. Kiểm thử Android (`/android`)
-1. Chạy unit test Java (ViewModel, Repository, Parser import CSV/JSON, tính giờ nhắc WorkManager):
-   ```powershell
-   .\gradlew.bat testDebugUnitTest
-   ```
-2. Kiểm tra luồng chính: Đăng nhập, Lưu nơi ở, Thêm TKB, Xem tuyến đề xuất, Bản đồ osmdroid + badge "Dữ liệu mẫu", Lưu tuyến yêu thích, Cài đặt `buffer_minutes`.
+## 2. Unit Test Logic Web (Parser CSV/JSON & Thống kê Tiết kiệm)
+1. Chạy bộ test Node cho parser CSV/JSON (BOM, tiếng Việt, dấu phẩy trong tên môn, trùng lặp, kiểm tra mã cơ sở/thứ/giờ) và hàm tính thống kê thời gian tiết kiệm ước tính theo tuần.
 
-## 3. Kiểm thử Web (`/web`) bằng Browser Subagent
-1. Khởi chạy server tĩnh local cho `/web` (ví dụ `npx serve web` hoặc `python -m http.server`).
-2. Giao nhiệm vụ cho `browser` subagent kiểm tra:
-   - Tải trang sạch lỗi console/network.
-   - Hiển thị đúng tên ứng dụng từ `web/config.js`, nhãn **"Dữ liệu mẫu"**, animation mượt, Dark mode.
-   - Kiểm tra responsive (desktop & mobile) và bản đồ Leaflet + OpenStreetMap.
-   - Kiểm tra luồng Import TKB CSV/JSON: hiển thị preview và báo lỗi từng dòng chính xác.
+## 3. Kiểm thử Trình duyệt (`/web`) bằng Browser Subagent (Desktop & Mobile)
+1. Khởi chạy server tĩnh local cho `/web` và sinh `web/runtime-env.js`.
+2. Kiểm tra trên cả **Desktop (1280×800)** và **Mobile (390×844)**:
+   - Hành trình trọn vẹn: chọn nơi ở → nhập thời khóa biểu từ CSV/JSON (xem trước, xác nhận lưu) → chọn ngày học → xem tuyến đề xuất, giờ xuất phát, bản đồ Leaflet và thống kê thời gian tiết kiệm theo tuần.
+   - Các tình huống lỗi/biên: file sai mã cơ sở, giờ không hợp lệ, nhập trùng / bấm lưu 2 lần, hủy trước khi lưu, không tìm thấy tuyến.
+   - Xác nhận bảng xem trước đọc được trên mobile, thao tác nút ổn định, bản đồ không tràn ngang và console sạch lỗi.
