@@ -365,12 +365,23 @@ async function renderAuthView(root) {
           if (mode === 'login') {
             await busMateApi.signIn(email, password);
             showToast('Đăng nhập thành công!');
+            await updateHeaderAuthButton();
+            window.location.hash = '#/dashboard';
           } else {
-            await busMateApi.signUp(email, password, fullName);
+            const res = await busMateApi.signUp(email, password, fullName);
+            if (!res?.session) {
+              statusBox.className = 'alert alert-info';
+              statusBox.textContent = `Đăng ký thành công! Vui lòng kiểm tra hộp thư ${email} và bấm link xác nhận trước khi đăng nhập.`;
+              mode = 'login';
+              submitBtn.textContent = 'Đăng nhập';
+              toggleBtn.textContent = 'Chưa có tài khoản? Đăng ký';
+              nameFieldWrap.classList.add('hidden');
+              return;
+            }
             showToast('Đăng ký thành công!');
+            await updateHeaderAuthButton();
+            window.location.hash = '#/dashboard';
           }
-          await updateHeaderAuthButton();
-          window.location.hash = '#/dashboard';
         } catch (err) {
           statusBox.className = 'alert alert-danger';
           statusBox.textContent = err?.message || 'Không thể xác thực tài khoản.';
