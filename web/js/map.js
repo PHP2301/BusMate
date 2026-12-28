@@ -324,8 +324,7 @@ export function renderPlacePickerMap(containerEl, initialLat, initialLng, campus
     startLat,
     startLng,
     '#0b4da2',
-    'Vị trí nơi ở đang chọn',
-    `${startLat.toFixed(5)}, ${startLng.toFixed(5)}`
+    'Vị trí nơi ở đang chọn'
   ).addTo(map);
 
   map.on('click', (evt) => {
@@ -339,7 +338,7 @@ export function renderPlacePickerMap(containerEl, initialLat, initialLng, campus
     map,
     setPoint(lat, lng) {
       homeMarker.setLatLng([lat, lng]);
-      map.panTo([lat, lng]);
+      map.setView([lat, lng], 17);
     }
   };
 }

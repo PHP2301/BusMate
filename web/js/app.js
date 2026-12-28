@@ -1,3 +1,4 @@
+import { addressPicker } from './address-picker.js';
 import { createStudyCalendar } from './study-calendar.js';
 import { APP_CONFIG } from '../config.js';
 import { busMateApi, DEMO_SCENARIOS } from './api.js';
@@ -2276,9 +2277,8 @@ async function renderProfileView(root, activeTab = 'info') {
   let pickedLat = defHome ? Number(defHome.lat) : APP_CONFIG.DEFAULT_MAP_CENTER[0];
   let pickedLng = defHome ? Number(defHome.lng) : APP_CONFIG.DEFAULT_MAP_CENTER[1];
 
-  const placeLabelInput = h('input', { className: 'input', type: 'text', required: true, placeholder: 'Nhà trọ Bình Thạnh' });
-  const placeAddrInput = h('input', { className: 'input', type: 'text', placeholder: 'Địa chỉ ngắn gọn' });
-  const coordLabel = h('span', { className: 'mob-tag mob-tag-room mono' }, `${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`);
+  const placeLabelInput = h('input', { className: 'input', id: 'home-name', type: 'text', maxlength: 255, placeholder: 'Nhà, nhà trọ…' });
+  const locationPicker = addressPicker(campuses, (lat, lng) => pickerCtrl?.setPoint(lat, lng));
   const isDefaultChk = h('input', { type: 'checkbox', checked: true });
   const placesListMount = h('div', { style: 'display:flex;flex-direction:column;gap:8px;' });
   const pickerMapEl = h('div', { className: 'map-canvas', style: 'height:240px;border-radius:12px;' });
@@ -2325,69 +2325,44 @@ async function renderProfileView(root, activeTab = 'info') {
     );
   };
 
-  const quickPresets = [
-    { label: 'Gần Hàng Xanh', lat: 10.8017, lng: 106.7145 },
-    { label: 'Gần Ung Văn Khiêm', lat: 10.8075, lng: 106.7185 },
-    { label: 'Khu CNC Thủ Đức', lat: 10.8555, lng: 106.7851 }
-  ];
-
+  const saveHome = h('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Lưu nơi ở');
   const placeForm = h(
     'form',
     {
       className: 'form-grid',
       onsubmit: async (e) => {
         e.preventDefault();
+        if (saveHome.disabled) return;
+        const point = locationPicker.read();
+        if (!point) return;
+        const makeDefault = isDefaultChk.checked;
+        saveHome.disabled = true;
         try {
           await busMateApi.savePlace({
-            label: placeLabelInput.value.trim(),
-            address: placeAddrInput.value.trim(),
-            lat: pickedLat,
-            lng: pickedLng,
-            is_default: isDefaultChk.checked
+            ...point,
+            label: placeLabelInput.value.trim() || point.address.slice(0, 255) || 'Nhà',
+            is_default: makeDefault
           });
+          if (makeDefault) appState.activeMapContext = null;
           placeLabelInput.value = '';
-          placeAddrInput.value = '';
+          locationPicker.clear();
           await renderPlacesList();
-          showToast('Đã lưu nơi ở mặc định.');
+          showToast(makeDefault ? 'Đã lưu nơi ở mặc định.' : 'Đã lưu nơi ở.');
         } catch (err) {
           showToast(err?.message || 'Không thể lưu nơi ở.');
+        } finally {
+          saveHome.disabled = false;
         }
       }
     },
-    h(
-      'div',
-      { className: 'grid-2' },
-      h('div', { className: 'field' }, h('label', {}, 'Tên nơi ở'), placeLabelInput),
-      h('div', { className: 'field' }, h('label', {}, 'Địa chỉ'), placeAddrInput)
-    ),
-    h(
-      'div',
-      { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;' },
-      ...quickPresets.map((pr) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'pill-btn',
-            onclick: () => {
-              pickedLat = pr.lat;
-              pickedLng = pr.lng;
-              coordLabel.textContent = `${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`;
-              if (!placeLabelInput.value) placeLabelInput.value = pr.label;
-              pickerCtrl?.setPoint(pickedLat, pickedLng);
-            }
-          },
-          pr.label
-        )
-      ),
-      coordLabel
-    ),
+    h('div', { className: 'field' }, h('label', { for: 'home-name' }, 'Tên nơi ở (không bắt buộc)'), placeLabelInput),
+    locationPicker.element,
     pickerMapEl,
     h(
       'div',
       { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;' },
       h('label', { style: 'display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;' }, isDefaultChk, 'Đặt làm nơi ở mặc định'),
-      h('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Lưu nơi ở')
+      saveHome
     )
   );
 
@@ -2563,9 +2538,7 @@ async function renderProfileView(root, activeTab = 'info') {
 
   if (safeTab === 'places') {
     pickerCtrl = renderPlacePickerMap(pickerMapEl, pickedLat, pickedLng, campuses, (lat, lng) => {
-      pickedLat = lat;
-      pickedLng = lng;
-      coordLabel.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      locationPicker.select(lat, lng, undefined, true);
     });
     appState.activeLeafletMap = pickerCtrl?.map || null;
     await renderPlacesList();
