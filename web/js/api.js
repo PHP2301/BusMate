@@ -2,7 +2,7 @@ import { APP_CONFIG } from '../config.js';
 import { makeScheduleKey } from './importer.js';
 import { clampBufferMinutes, parseTimeToMinutes } from './utils.js';
 
-const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v1';
+const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v2';
 
 // Pinned supabase-js CDN module (loaded lazily only in Live Supabase mode)
 const SUPABASE_ESM_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
@@ -103,53 +103,65 @@ function getDefaultDemoState() {
   return {
     signedIn: true,
     user: {
-      id: 'demo-user-0000-0000-0000-000000000001',
-      email: 'sinhvien.demo@hutech.edu.vn'
+      id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
+      email: 'phamphuoclk23012005@gmail.com',
+      role: 'admin'
     },
     profile: {
-      id: 'demo-user-0000-0000-0000-000000000001',
-      full_name: 'Sinh viên HUTECH (Demo)',
-      student_code: '2280600001',
+      id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
+      full_name: 'Phạm Hữu Phước',
+      phone: '0345122301',
+      student_code: '2380600001',
+      role: 'admin',
       buffer_minutes: APP_CONFIG.DEFAULT_BUFFER_MINUTES,
       dark_mode: false
     },
     places: [
       {
-        id: 'place-demo-1',
-        label: 'Nhà trọ Bình Thạnh',
-        address: 'Gần 475A Điện Biên Phủ, Bình Thạnh, TP.HCM',
-        lat: 10.8017,
-        lng: 106.7145,
+        id: 'place-co-ba-1',
+        label: 'Nhà ở (Tiệm Chay Cô Ba)',
+        address: 'Gần Tiệm Chay Cô Ba, Phường Thạnh Mỹ Tây, Quận Bình Thạnh, TP.HCM',
+        lat: 10.8038572,
+        lng: 106.7163139,
         is_default: true
       }
     ],
     schedule: [
       {
-        id: 'sched-demo-1',
-        subject_name: 'Lập trình di động',
+        id: 'sched-php-1',
+        subject_name: 'Thiết kế dự án - SKL121',
         day_of_week: 1,
-        start_time: '08:30:00',
-        end_time: '10:30:00',
-        campus_id: 'c1000000-0000-4000-8000-000000000004',
-        room: 'E1-04.01'
+        start_time: '12:30:00',
+        end_time: '16:40:00',
+        campus_id: 'c1000000-0000-4000-8000-000000000001',
+        room: 'B-08.09'
       },
       {
-        id: 'sched-demo-2',
-        subject_name: 'Mạng máy tính',
+        id: 'sched-php-2',
+        subject_name: 'Thể hình - Thẩm mỹ 3 - PHT312',
+        day_of_week: 2,
+        start_time: '18:00:00',
+        end_time: '20:30:00',
+        campus_id: 'c1000000-0000-4000-8000-000000000001',
+        room: 'A-09.02/2'
+      },
+      {
+        id: 'sched-php-3',
+        subject_name: 'Phát triển phần mềm mã nguồn mở - CMP187',
         day_of_week: 3,
         start_time: '07:30:00',
-        end_time: '09:30:00',
+        end_time: '11:40:00',
         campus_id: 'c1000000-0000-4000-8000-000000000001',
-        room: 'A-02.01'
+        room: 'B-10.10'
       },
       {
-        id: 'sched-demo-3',
-        subject_name: 'Thực hành IoT',
-        day_of_week: 3,
-        start_time: '09:45:00',
-        end_time: '11:45:00',
+        id: 'sched-php-4',
+        subject_name: 'Thực hành Thiết kế Dự án (Khu E)',
+        day_of_week: 4,
+        start_time: '08:00:00',
+        end_time: '11:00:00',
         campus_id: 'c1000000-0000-4000-8000-000000000004',
-        room: 'E1-02.04'
+        room: 'E1-04.01'
       }
     ],
     favoriteRouteIds: ['r1500000-0000-4000-8000-000000000150']

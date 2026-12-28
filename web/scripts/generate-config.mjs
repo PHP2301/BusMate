@@ -52,7 +52,8 @@ if (fs.existsSync(ENV_PATH)) {
 // Security guard: strictly read ONLY public client variables (NEVER service_role)
 const supabaseUrl = (process.env.SUPABASE_URL || fileEnv.SUPABASE_URL || '').trim();
 const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || fileEnv.SUPABASE_ANON_KEY || '').trim();
-const isDemoMode = isPlaceholder(supabaseUrl) || isPlaceholder(supabaseAnonKey);
+const forceLiveSupabase = process.env.FORCE_LIVE_SUPABASE === 'true';
+const isDemoMode = !forceLiveSupabase || isPlaceholder(supabaseUrl) || isPlaceholder(supabaseAnonKey);
 
 const runtimePayload = {
   SUPABASE_URL: isDemoMode ? '' : supabaseUrl,
