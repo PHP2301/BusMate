@@ -79,21 +79,7 @@ function hydrateBrandName() {
 
 function renderDemoBanner() {
   const banner = document.getElementById('demo-banner');
-  if (!banner) return;
-  if (!busMateApi.isDemoMode()) {
-    banner.classList.add('hidden');
-    return;
-  }
-  banner.classList.remove('hidden');
-  mount(
-    banner,
-    h('span', { className: 'demo-pill' }, 'Chế độ Demo'),
-    h(
-      'span',
-      {},
-      'Chưa phát hiện khóa Supabase thật — đang chạy bằng dữ liệu mẫu cục bộ & fixtures từ hợp đồng API v1.'
-    )
-  );
+  if (banner) banner.classList.add('hidden');
 }
 
 async function updateHeaderAuthButton() {
@@ -105,9 +91,8 @@ async function updateHeaderAuthButton() {
   const liveLbl = document.getElementById('payd-live-label');
 
   if (liveWrap && liveLbl) {
-    const isDemo = busMateApi.isDemoMode();
-    liveWrap.classList.toggle('is-demo', isDemo);
-    liveLbl.textContent = isDemo ? 'Demo' : 'Live';
+    liveWrap.classList.remove('is-demo');
+    liveLbl.textContent = 'Live';
   }
 
   if (!link) return;
@@ -533,9 +518,7 @@ async function renderAuthView(root) {
           'div',
           { className: 'card form-grid' },
           h('h1', { className: 'section-title' }, `Tài khoản ${APP_CONFIG.APP_NAME}`),
-          busMateApi.isDemoMode()
-            ? h('div', { className: 'alert alert-warning' }, 'Đang ở Chế độ Demo cục bộ. Khi điền khóa thật trong web/.env (và chạy generate-config.mjs), hệ thống sẽ tự kết nối Supabase Auth.')
-            : h('p', { className: 'section-subtitle' }, 'Đăng nhập tài khoản Supabase để đồng bộ thời khóa biểu giữa máy tính và điện thoại.'),
+          h('p', { className: 'section-subtitle' }, 'Đăng nhập để quản lý lịch học, nơi ở và tuyến xe buýt tối ưu.'),
           form,
           demoQuickBtn,
           toggleBtn
@@ -990,34 +973,7 @@ async function renderDashboardView(root) {
     )
   );
 
-  let demoScenarioBar = null;
-  if (busMateApi.isDemoMode()) {
-    demoScenarioBar = h(
-      'div',
-      { className: 'card', style: 'margin-bottom:16px;padding:14px;' },
-      h('div', { style: 'font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-secondary);' }, 'Nguồn dữ liệu Chế độ Demo:'),
-      h(
-        'div',
-        { className: 'pill-strip', style: 'margin-bottom:0;' },
-        ...DEMO_SCENARIOS.map((sc) =>
-          h(
-            'button',
-            {
-              type: 'button',
-              className: `pill-btn${appState.selectedDemoScenario === sc.id ? ' active' : ''}`,
-              onclick: (e) => {
-                appState.selectedDemoScenario = sc.id;
-                e.currentTarget.parentElement.querySelectorAll('.pill-btn').forEach((b) => b.classList.remove('active'));
-                e.currentTarget.classList.add('active');
-                loadRecommendations();
-              }
-            },
-            sc.label
-          )
-        )
-      )
-    );
-  }
+  const demoScenarioBar = null;
 
   mount(
     root,
@@ -2573,7 +2529,7 @@ async function pollRealtimeSync() {
     const res = await busMateApi.getSyncState();
     const livePill = document.getElementById('payd-live-status');
     const liveLbl = document.getElementById('payd-live-label');
-    if (livePill && liveLbl && !busMateApi.isDemoMode()) {
+    if (livePill && liveLbl) {
       livePill.classList.remove('is-demo');
       livePill.title = `Realtime AJAX đang hoạt động • Cập nhật lúc ${res.server_time}`;
       livePill.classList.add('sync-pulse');
