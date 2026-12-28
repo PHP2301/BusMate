@@ -648,12 +648,14 @@ export const busMateApi = {
     return data;
   },
 
-  async getCampuses() {
+  async getCampuses({ allowStaticFallback = false } = {}) {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return loadFixture('campuses.json');
     }
     if (isXamppMode()) {
-      return xamppRequest('campuses');
+      if (!allowStaticFallback) return xamppRequest('campuses');
+      const campuses = await xamppRequest('campuses').catch(() => null);
+      return Array.isArray(campuses) ? campuses : loadFixture('campuses.json');
     }
     try {
       const sb = await getSupabase();

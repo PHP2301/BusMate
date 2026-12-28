@@ -839,9 +839,13 @@ select {
   z-index: 1;
 }
 
+.map-frame.map-tall {
+  height: 320px;
+}
+
 @media (min-width: 900px) {
   .map-frame.map-tall {
-    height: 480px;
+    height: 420px;
   }
 }
 
