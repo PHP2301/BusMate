@@ -132,11 +132,32 @@ export function describeEmptyReason(reason) {
         actionHref: '#/schedule',
         actionLabel: 'Xem lại lịch học'
       };
+    case 'transfer_unavailable':
+      return {
+        title: 'Chưa tải được dữ liệu chuyển tuyến',
+        message: 'Hiện chỉ kiểm tra được tuyến thẳng. Bạn có thể thử lại hoặc tìm thêm trên Google Maps.',
+        actionHref: '#/schedule',
+        actionLabel: 'Về lịch học'
+      };
+    case 'no_boarding_stop':
+      return {
+        title: 'Không có trạm lên xe phù hợp gần điểm đi',
+        message: 'Trong phạm vi 800 m, dữ liệu hiện có chưa có trạm nào còn chặng đi tiếp. Kiểm tra lại vị trí hoặc tra thêm tuyến trên Google Maps.',
+        actionHref: '#/places',
+        actionLabel: 'Kiểm tra điểm đi'
+      };
+    case 'no_arrival_stop':
+      return {
+        title: 'Chưa có trạm xuống xe phù hợp gần trường',
+        message: 'Chưa tìm thấy tuyến đến trạm trong phạm vi 800 m quanh cơ sở đã chọn.',
+        actionHref: '#/schedule',
+        actionLabel: 'Kiểm tra cơ sở học'
+      };
     case 'no_route_found':
     default:
       return {
-        title: 'Chưa tìm thấy tuyến đi thẳng phù hợp',
-        message: 'Chưa có tuyến xe buýt mẫu đi thẳng nào có trạm trong bán kính 800 m ở cả hai đầu (MVP v1 chưa tính chuyển tuyến).',
+        title: 'Chưa tìm thấy hành trình phù hợp',
+        message: 'BusMate xét tuyến thẳng và hành trình đổi xe một lần, với trạm cách mỗi đầu tối đa 800 m và hai trạm đổi xe cách nhau tối đa 400 m.',
         actionHref: '#/places',
         actionLabel: 'Kiểm tra vị trí xuất phát'
       };
@@ -150,7 +171,7 @@ export function describeEmptyReason(reason) {
 export function describeLateRisk(session) {
   if (!session || !session.late_risk_warning) return null;
   if (session.required_minutes === null || session.required_minutes === undefined) {
-    return 'Chưa tìm thấy tuyến đi thẳng giữa hai cơ sở, hãy cân nhắc phương tiện khác hoặc chuyển tuyến.';
+    return 'Chưa xác định được thời gian đi giữa hai cơ sở. Hãy kiểm tra thêm phương án di chuyển.';
   }
   const gap = session.gap_minutes ?? 0;
   const req = session.required_minutes;

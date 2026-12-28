@@ -179,6 +179,14 @@ curl -X POST "https://YOUR_PROJECT_REF.supabase.co/rest/v1/favorite_routes" \
 - **Quyền thực thi:** Chỉ `authenticated` (`SECURITY INVOKER`, danh tính lấy từ `auth.uid()`, **không** truyền `user_id`).
 - **Giới hạn phạm vi MVP (v1):** Chỉ xét **tuyến xe buýt đi thẳng (1 chặng)** không chuyển tuyến, trong bán kính đi bộ tối đa **800 m** ở điểm xuất phát và **800 m** ở cơ sở đích.
 
+**Cách BusMate Web tính thêm hành trình đổi xe**
+
+Sau khi nhận kết quả v1, `web/js/transfers.js` tìm thêm hành trình đổi xe một lần nếu chưa có tuyến thẳng hoặc tuyến thẳng có nguy cơ trễ khi chuyển cơ sở. Web đọc danh mục `bus_routes` và `bus_stops` từ cùng nguồn dữ liệu với lịch học. Với XAMPP, cần cập nhật cả `web/api/index.php` để có `GET ?action=bus_stops` cho người dùng đã đăng nhập.
+
+Hai chặng phải đi đúng thứ tự trạm trên hai tuyến khác nhau. Khoảng cách theo đường chim bay tối đa là 800 m ở mỗi đầu và 400 m giữa hai trạm đổi xe. Web tính ngược từ giờ học, cộng đệm một lần, ước tính thời gian chờ mỗi tuyến bằng nửa giãn cách chuyến làm tròn lên và kiểm tra giờ lên cả hai xe. Đây là dự tính theo danh mục trạm, chưa phản ánh tắc đường hoặc đường đi bộ bị ngăn cách.
+
+Kết quả trên web giữ `mode = bus`. Khi đổi xe, `legs` chứa hai chặng với mã tuyến, trạm và giờ lên xuống riêng. `transfer` chứa `distance_meters` và `walk_minutes`. Chức năng yêu thích dùng `legs[i].route_id` của từng tuyến. Nếu không tải được danh mục, web giữ các tuyến đã có và báo `transfer_unavailable`. Phản hồi trực tiếp từ RPC v1 vẫn theo mô tả bên dưới.
+
 ### 4.1. Request Body
 
 | Tham số | Kiểu | Bắt buộc | Mô tả |

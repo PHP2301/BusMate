@@ -525,11 +525,63 @@ function shortCampusLabel(campus) {
   return campus.name || code;
 }
 
+function buildTransferSteps(option) {
+  const [first, second] = option.legs;
+  const { distance_meters: meters, walk_minutes: walk } = option.transfer;
+  const leg = ride => h('div', { className: 'transfer-ride' },
+    h('strong', {}, 'Tuyến ' + ride.route_code),
+    h('span', { className: 'mono' }, formatTimeHHMM(ride.board_time) + ' – ' + formatTimeHHMM(ride.alight_time)),
+    h('span', {}, ride.board_stop.name + ' → ' + ride.alight_stop.name),
+    h('small', {}, 'Chờ khoảng ' + ride.wait_minutes + ' phút · Trên xe ' + ride.in_vehicle_minutes + ' phút')
+  );
+  return h('div', { className: 'transfer-plan' },
+    h('div', { className: 'transfer-steps' },
+      leg(first),
+      h('div', { className: 'transfer-change' },
+        h('strong', {}, 'Đổi xe'),
+        h('span', {}, meters > 0 ? 'Đi bộ ~' + Math.ceil(meters) + ' m' : 'Cùng vị trí'),
+        walk ? h('span', {}, walk + ' phút') : null
+      ),
+      leg(second)
+    ),
+    h('small', { className: 'transfer-note' },
+      'Giờ xe ước tính · Đi bộ ra trạm ' + option.walk_to_stop_minutes + ' phút · Từ trạm đến trường ' +
+      option.walk_to_campus_minutes + ' phút · Đệm ' + option.buffer_minutes + ' phút'
+    )
+  );
+}
+
+function tripFavoriteButton(route, transfer) {
+  const button = h('button', { type: 'button' });
+  function update() {
+    const saved = appState.favoriteRouteIds.has(route.route_id);
+    button.className = 'mob-btn-glass' + (saved ? ' mob-btn-fav-active' : '');
+    button.textContent = transfer ? (saved ? '★ ' : '☆ ') + route.route_code : saved ? 'Đã lưu' : 'Yêu thích';
+    button.setAttribute('aria-pressed', String(saved));
+    button.setAttribute('aria-label', (saved ? 'Bỏ lưu tuyến ' : 'Lưu tuyến ') + route.route_code);
+  }
+  update();
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const added = await busMateApi.toggleFavorite(route.route_id);
+      if (added) appState.favoriteRouteIds.add(route.route_id);
+      else appState.favoriteRouteIds.delete(route.route_id);
+      update();
+      showToast((added ? 'Đã lưu tuyến ' : 'Đã bỏ lưu tuyến ') + route.route_code);
+    } catch (err) {
+      showToast(err.message || 'Không lưu được tuyến.');
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return button;
+}
+
 function buildSessionCard(session) {
   const lateMsg = describeLateRisk(session);
   const best = session.best_option;
   const saving = computeSessionSaving(session);
-  const isFav = best?.route_id && appState.favoriteRouteIds.has(best.route_id);
 
   const openMap = (opt) => {
     appState.activeMapContext = { session, option: opt };
@@ -541,7 +593,7 @@ function buildSessionCard(session) {
     : best?.mode === 'walk_only'
       ? h('span', { className: 'mob-tag mob-tag-campus' }, 'Cùng cơ sở')
       : best
-        ? h('span', { className: 'mob-tag mob-tag-ok' }, 'Kịp giờ')
+        ? h('span', { className: 'mob-tag mob-tag-ok' }, best.transfer ? 'Dự kiến kịp giờ' : 'Kịp giờ')
         : h('span', { className: 'mob-tag mob-tag-warn' }, 'Cần kiểm tra');
 
   const cardChildren = [
@@ -566,7 +618,9 @@ function buildSessionCard(session) {
             { className: 'mob-sched-tags' },
             session.room ? h('span', { className: 'mob-tag mob-tag-room mono' }, session.room) : null,
             h('span', { className: 'mob-tag mob-tag-campus' }, shortCampusLabel(session.destination_campus)),
-            statusBadge
+            statusBadge,
+            best?.transfer && (best.is_sample_data || busMateApi.isDemoMode())
+              ? h('span', { className: 'mob-tag mob-tag-warn' }, 'Dữ liệu mẫu') : null
           )
         )
       )
@@ -597,7 +651,7 @@ function buildSessionCard(session) {
       )
     );
   } else if (best && best.mode === 'bus') {
-    const walkM = best.walk_to_stop_minutes + best.walk_to_campus_minutes;
+    const walkM = best.total_walk_minutes ?? (best.walk_to_stop_minutes + best.walk_to_campus_minutes);
     const waitM = best.wait_minutes;
     const busM = best.in_vehicle_minutes;
     const bufM = best.buffer_minutes;
@@ -610,28 +664,9 @@ function buildSessionCard(session) {
       { label: `Đệm ${bufM}p`, val: bufM, color: '#93C5FD' }
     ];
 
-    const favBtn = h(
-      'button',
-      {
-        type: 'button',
-        className: isFav ? 'mob-btn-glass mob-btn-fav-active' : 'mob-btn-glass',
-        onclick: async () => {
-          const added = await busMateApi.toggleFavorite(best.route_id);
-          if (added) {
-            appState.favoriteRouteIds.add(best.route_id);
-            favBtn.className = 'mob-btn-glass mob-btn-fav-active';
-            favBtn.textContent = 'Đã lưu';
-            showToast(`Đã lưu tuyến ${best.route_code}.`);
-          } else {
-            appState.favoriteRouteIds.delete(best.route_id);
-            favBtn.className = 'mob-btn-glass';
-            favBtn.textContent = 'Yêu thích';
-            showToast(`Đã bỏ lưu tuyến ${best.route_code}.`);
-          }
-        }
-      },
-      isFav ? 'Đã lưu' : 'Yêu thích'
-    );
+    const favorites = best.transfer
+      ? best.legs.map(ride => tripFavoriteButton(ride, true))
+      : tripFavoriteButton(best, false);
 
     const gmapsUrl = buildGoogleMapsTransitUrl(session.origin, session.destination_campus);
 
@@ -640,8 +675,8 @@ function buildSessionCard(session) {
         'div',
         { className: 'trip-ticket' },
         h('div', { className: 'trip-stub' },
-          h('span', {}, 'Tuyến đề xuất'),
-          h('strong', { className: 'mono' }, 'Tuyến ' + best.route_code),
+          h('span', {}, best.transfer ? 'Đổi xe 1 lần' : 'Tuyến đề xuất'),
+          h('strong', { className: 'mono' }, best.transfer ? best.route_code : 'Tuyến ' + best.route_code),
           h('img', { src: './assets/bus-sticker.svg#plain', width: 96, alt: '' })
         ),
         h('div', { className: 'trip-body' },
@@ -674,6 +709,7 @@ function buildSessionCard(session) {
             { className: 'mob-leg-legend' },
             ...legs.map((l) => h('span', {}, h('span', { className: 'mob-leg-dot', style: `background:${l.color};` }), l.label))
           ),
+          best.transfer ? buildTransferSteps(best) : null,
           h('div', { className: 'trip-footer' },
             h(
               'details',
@@ -684,6 +720,7 @@ function buildSessionCard(session) {
                 { className: 'mob-stops-body' },
                 h('div', {}, `Xuất phát: ${session.origin?.label || 'Nhà mặc định'}`),
                 h('div', {}, `Lên: ${best.board_stop?.name || ''} (${best.board_stop?.distance_meters ?? 0}m)`),
+                best.transfer ? h('div', {}, 'Đổi từ ' + best.legs[0].alight_stop.name + ' sang ' + best.legs[1].board_stop.name) : null,
                 h('div', {}, `Xuống: ${best.alight_stop?.name || ''} (${best.alight_stop?.distance_meters ?? 0}m)`)
               )
             ),
@@ -694,7 +731,7 @@ function buildSessionCard(session) {
               gmapsUrl
                 ? h('a', { href: gmapsUrl, target: '_blank', rel: 'noopener noreferrer', className: 'mob-btn-glass' }, 'Google Maps')
                 : null,
-              favBtn
+              favorites
             )
           )
         )
@@ -731,6 +768,9 @@ function buildSessionCard(session) {
     }
   } else {
     const empty = describeEmptyReason(session.reason);
+    const transitUrl = buildGoogleMapsTransitUrl(session.origin, session.destination_campus);
+    const previousCampus = session.origin?.type === 'previous_campus';
+    const checkSchedule = previousCampus && empty.actionHref === '#/places';
     cardChildren.push(
       h(
         'div',
@@ -739,8 +779,21 @@ function buildSessionCard(session) {
           'div',
           {},
           h('strong', {}, empty.title),
+          transitUrl ? h('div', { className: 'trip-endpoints' },
+            session.origin.label || (previousCampus ? 'Cơ sở trước' : 'Nơi ở mặc định'),
+            ' → ', shortCampusLabel(session.destination_campus)
+          ) : null,
           h('div', { style: 'margin-top:4px;font-size:0.86rem;' }, empty.message),
-          h('div', { style: 'margin-top:8px;' }, h('a', { href: empty.actionHref, className: 'btn btn-sm btn-primary' }, empty.actionLabel))
+          h('div', { className: 'trip-alternatives' },
+            transitUrl ? h('a', {
+              href: transitUrl, target: '_blank', rel: 'noopener noreferrer',
+              className: 'btn btn-sm btn-primary'
+            }, 'Tìm tuyến trên Google Maps ↗') : null,
+            h('a', {
+              href: checkSchedule ? '#/schedule' : empty.actionHref,
+              className: 'btn btn-sm ' + (transitUrl ? 'btn-secondary' : 'btn-primary')
+            }, checkSchedule ? 'Kiểm tra lịch học' : empty.actionLabel)
+          )
         )
       )
     );
@@ -940,7 +993,7 @@ async function renderDashboardView(root, dateParam) {
         }, 180);
       }
 
-      metaSubtitle.textContent = `${dayLabel} • Thời gian đệm áp dụng: ${data.effective_buffer_minutes} phút • Chỉ tuyến đi thẳng (v1)`;
+      metaSubtitle.textContent = `${dayLabel} • Thời gian đệm áp dụng: ${data.effective_buffer_minutes} phút • ${data.transfer_unavailable ? 'Chưa tải được trạm đổi xe' : 'Tối đa 1 lần đổi xe'}`;
 
       const q = (appState.searchQuery || '').trim().toLowerCase();
       const filteredSessions = (data.sessions || []).filter((s) => {
@@ -1789,16 +1842,18 @@ async function renderMapView(root) {
             h('span', { className: 'route-placard' }, ctx.option?.route_code || 'Lộ trình'),
             h('strong', {}, ctx.session.subject_name)
           ),
-          ctx.option?.is_sample_data
+          ctx.option?.is_sample_data || (ctx.option?.transfer && busMateApi.isDemoMode())
             ? h('span', { className: 'badge badge-sample' }, 'Dữ liệu mẫu • Cần đối chiếu nguồn chính thức')
             : null
         ),
         h(
           'div',
           { className: 'session-meta' },
+          ctx.option?.transfer ? `${ctx.session.origin?.label || 'Điểm đi'} → ${ctx.session.destination_campus?.name || 'HUTECH'} · Xuất phát ${formatTimeHHMM(ctx.option.latest_departure_time)} · ${ctx.option.total_minutes} phút` :
           `${ctx.session.origin?.label || ''} → ${ctx.option?.board_stop?.name || ''} → ${ctx.option?.alight_stop?.name || ''} → ${ctx.session.destination_campus?.name || ''}`
         ),
-        ctx.option?.mode === 'bus' ? buildOptionBreakdown(ctx.option) : null
+        ctx.option?.transfer ? buildTransferSteps(ctx.option) :
+          ctx.option?.mode === 'bus' ? buildOptionBreakdown(ctx.option) : null
       )
     : h(
         'div',
@@ -1851,6 +1906,8 @@ async function renderMapView(root) {
           h('span', { className: 'mob-legend-chip' }, h('span', { className: 'mob-legend-dot', style: 'background:#7839E8;' }), 'Xuất phát'),
           h('span', { className: 'mob-legend-chip' }, h('span', { className: 'mob-legend-dot', style: 'background:#16B981;' }), 'Trạm lên xe'),
           h('span', { className: 'mob-legend-chip' }, h('span', { className: 'mob-legend-dot', style: 'background:#258BEE;' }), 'Trạm trung gian'),
+          ctx?.option?.transfer ? h('span', { className: 'mob-legend-chip' },
+            h('span', { className: 'mob-legend-dot', style: 'background:#ea580c;' }), 'Đổi xe') : null,
           h('span', { className: 'mob-legend-chip' }, h('span', { className: 'mob-legend-dot', style: 'background:#F16C9B;' }), 'Trạm xuống xe'),
           h('span', { className: 'mob-legend-chip' }, h('span', { className: 'mob-legend-dot', style: 'background:#F5A623;' }), 'Cơ sở HUTECH')
         ),

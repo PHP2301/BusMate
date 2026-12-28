@@ -270,6 +270,18 @@ try {
             json_out($rows);
         }
 
+        case 'bus_stops': {
+            require_user();
+            $rows = $pdo->query('SELECT id, route_id, stop_order, name, lat, lng, is_verified FROM bus_stops ORDER BY route_id, stop_order')->fetchAll();
+            foreach ($rows as &$r) {
+                $r['stop_order'] = (int)$r['stop_order'];
+                $r['lat'] = (float)$r['lat'];
+                $r['lng'] = (float)$r['lng'];
+                $r['is_verified'] = (bool)$r['is_verified'];
+            }
+            json_out($rows);
+        }
+
         case 'saved_places': {
             $user = require_user();
             $stmt = $pdo->prepare('SELECT id, user_id, label, address, lat, lng, is_default, created_at FROM saved_places WHERE user_id = ? ORDER BY is_default DESC, created_at DESC');

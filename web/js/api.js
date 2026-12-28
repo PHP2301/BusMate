@@ -1,3 +1,4 @@
+import { ROUTING_CFG, haversineMeters, minutesToPgTime, buildNetwork, withTransfers } from './transfers.js';
 import { APP_CONFIG } from '../config.js';
 import { makeScheduleKey } from './importer.js';
 import { clampBufferMinutes, parseTimeToMinutes } from './utils.js';
@@ -6,15 +7,6 @@ const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v2';
 
 // Pinned supabase-js CDN module (loaded lazily only in Live Supabase mode)
 const SUPABASE_ESM_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-
-// Routing constants mirroring public.get_routing_config() in 0001_extensions_and_utils.sql
-const ROUTING_CFG = Object.freeze({
-  WALK_SPEED_KMH: 4.5,
-  DETOUR_FACTOR: 1.3,
-  BUS_SPEED_KMH: 18.0,
-  MAX_WALK_METERS: 800.0,
-  SAME_CAMPUS_WALK_MIN: 5
-});
 
 export const DEMO_SCENARIOS = Object.freeze([
   { id: 'live_demo_schedule', label: 'Theo lịch học & nơi ở của bạn', file: null },
@@ -82,21 +74,34 @@ async function getSupabase() {
   return supabaseClient;
 }
 
-function haversineMeters(lat1, lng1, lat2, lng2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+// Share only the public route catalog between concurrent day and week requests.
+let networkRequest;
+async function fetchNetwork() {
+  if (isXamppMode()) {
+    const [routes, stops] = await Promise.all([xamppRequest('bus_routes'), xamppRequest('bus_stops')]);
+    return buildNetwork(routes, stops);
+  }
+  const sb = await getSupabase();
+  async function catalog(table) {
+    const rows = [];
+    const pageSize = 500;
+    while (true) {
+      const { data, error } = await sb.from(table).select('*').order('id')
+        .range(rows.length, rows.length + pageSize - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < pageSize) return rows;
+    }
+  }
+  const [routes, stops] = await Promise.all([catalog('bus_routes'), catalog('bus_stops')]);
+  return buildNetwork(routes, stops);
 }
 
-function minutesToPgTime(totalMin) {
-  if (!Number.isFinite(totalMin) || totalMin < 0) return null;
-  const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
-  const mm = String(totalMin % 60).padStart(2, '0');
-  return `${hh}:${mm}:00`;
+function loadNetwork() {
+  if (!networkRequest) {
+    networkRequest = fetchNetwork().finally(() => { networkRequest = null; });
+  }
+  return networkRequest;
 }
 
 function getDefaultDemoState() {
@@ -487,14 +492,13 @@ async function computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes) {
     prevEndMin = classEndMin;
   }
 
-  return {
+  return withTransfers({
     day_of_week: Number(dayOfWeek),
     timezone: APP_CONFIG.TIMEZONE,
     effective_buffer_minutes: effectiveBuffer,
     has_default_home: Boolean(defaultHome),
-    direct_routes_only: true,
     sessions
-  };
+  }, () => buildNetwork(routes, allStops));
 }
 
 export const busMateApi = {
@@ -1047,12 +1051,13 @@ export const busMateApi = {
     }
 
     if (isXamppMode()) {
-      return xamppRequest('recommend_routes', {
+      const day = await xamppRequest('recommend_routes', {
         query: {
           day: Number(dayOfWeek),
           buffer: bufferMinutes !== null && bufferMinutes !== undefined ? clampBufferMinutes(bufferMinutes) : ''
         }
       });
+      return withTransfers(day, loadNetwork);
     }
 
     const sb = await getSupabase();
@@ -1062,7 +1067,7 @@ export const busMateApi = {
     }
     const { data, error } = await sb.rpc('recommend_routes', payload);
     if (error) throw error;
-    return data;
+    return withTransfers(data, loadNetwork);
   },
 
   /**

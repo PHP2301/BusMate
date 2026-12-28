@@ -4,7 +4,9 @@ import { h } from './utils.js';
 let activeTimers = [];
 
 export function buildGoogleMapsTransitUrl(origin, dest) {
-  if (!origin || !dest || !Number.isFinite(origin.lat) || !Number.isFinite(dest.lat)) {
+  if (!origin || !dest || ![origin.lat, origin.lng, dest.lat, dest.lng].every(
+    value => (typeof value === 'number' || (typeof value === 'string' && value.trim())) && Number.isFinite(Number(value))
+  )) {
     return null;
   }
   const params = new URLSearchParams({
@@ -140,7 +142,10 @@ export function renderRouteMap(containerEl, session, option) {
   const dest = session?.destination_campus;
   const bs = option?.board_stop;
   const as = option?.alight_stop;
-  const interStops = Array.isArray(option?.intermediate_stops) ? option.intermediate_stops : [];
+  const rides = option?.legs || (bs && as ? [option] : []);
+  const changeFrom = rides.length === 2 ? rides[0].alight_stop : null;
+  const changeTo = rides.length === 2 ? rides[1].board_stop : null;
+  const point = stop => [stop.lat, stop.lng];
 
   if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
     boundsPoints.push([origin.lat, origin.lng]);
@@ -155,20 +160,22 @@ export function renderRouteMap(containerEl, session, option) {
     ).addTo(map);
   }
 
-  // Render intermediate stops along the bus leg
-  for (let idx = 1; idx < interStops.length - 1; idx++) {
-    const st = interStops[idx];
-    if (Number.isFinite(st.lat) && Number.isFinite(st.lng)) {
-      boundsPoints.push([st.lat, st.lng]);
-      createCircleMarker(
-        L,
-        st.lat,
-        st.lng,
-        '#258BEE',
-        `Trạm trung gian #${st.stop_order} (${option.route_code || ''})`,
-        st.name,
-        5
-      ).addTo(map);
+  for (const ride of rides) {
+    for (const st of (ride.intermediate_stops || []).slice(1, -1)) {
+      boundsPoints.push(point(st));
+      createCircleMarker(L, st.lat, st.lng, '#258BEE',
+        'Trạm trung gian · Tuyến ' + ride.route_code, st.name, 5).addTo(map);
+    }
+  }
+  if (changeFrom && changeTo) {
+    boundsPoints.push(point(changeFrom), point(changeTo));
+    const same = changeFrom.lat === changeTo.lat && changeFrom.lng === changeTo.lng;
+    const description = changeFrom.name + ' → ' + changeTo.name;
+    createCircleMarker(L, changeFrom.lat, changeFrom.lng, '#ea580c',
+      'Đổi xe ' + option.route_code, description, 10).addTo(map);
+    if (!same) {
+      createCircleMarker(L, changeTo.lat, changeTo.lng, '#ea580c',
+        'Lên tuyến ' + rides[1].route_code, changeTo.name, 8).addTo(map);
     }
   }
 
@@ -179,7 +186,7 @@ export function renderRouteMap(containerEl, session, option) {
       bs.lat,
       bs.lng,
       '#16B981',
-      `Trạm lên xe (${option.route_code || ''})`,
+      `Trạm lên xe (${rides[0]?.route_code || ''})`,
       `${bs.name}${bs.is_verified === false ? ' • Dữ liệu mẫu' : ''}`,
       9
     ).addTo(map);
@@ -192,7 +199,7 @@ export function renderRouteMap(containerEl, session, option) {
       as.lat,
       as.lng,
       '#F16C9B',
-      `Trạm xuống xe (${option.route_code || ''})`,
+      `Trạm xuống xe (${rides.at(-1)?.route_code || ''})`,
       `${as.name}${as.is_verified === false ? ' • Dữ liệu mẫu' : ''}`,
       9
     ).addTo(map);
@@ -215,69 +222,38 @@ export function renderRouteMap(containerEl, session, option) {
     map.fitBounds(L.latLngBounds(boundsPoints).pad(0.18));
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Build real street-following legs asynchronously
+    // Never ask the driving router to join the two buses across a walking transfer.
     (async () => {
-      const walk1Waypoints =
-        origin && bs ? [[origin.lat, origin.lng], [bs.lat, bs.lng]] : [];
-      const busWaypoints =
-        interStops.length >= 2
-          ? interStops.map((s) => [s.lat, s.lng])
-          : bs && as
-            ? [[bs.lat, bs.lng], [as.lat, as.lng]]
-            : [];
-      const walk2Waypoints =
-        as && dest ? [[as.lat, as.lng], [dest.lat, dest.lng]] : [];
+      const paths = [];
+      function walk(from, to, color = '#16B981') {
+        if (!from || !to || (from.lat === to.lat && from.lng === to.lng)) return;
+        paths.push({ profile: 'foot', points: [point(from), point(to)], color });
+      }
+      if (rides.length) {
+        walk(origin, bs);
+        rides.forEach((ride, i) => {
+          if (i) walk(changeFrom, changeTo, '#ea580c');
+          const stops = ride.intermediate_stops?.length >= 2
+            ? ride.intermediate_stops : [ride.board_stop, ride.alight_stop];
+          paths.push({ profile: 'driving', points: stops.map(point), color: i ? '#258BEE' : '#7839E8' });
+        });
+        walk(as, dest);
+      } else {
+        walk(origin, dest);
+      }
 
-      const [walk1Path, busPath, walk2Path] = await Promise.all([
-        walk1Waypoints.length >= 2 ? fetchOsrmPolyline('foot', walk1Waypoints) : [],
-        busWaypoints.length >= 2 ? fetchOsrmPolyline('driving', busWaypoints) : [],
-        walk2Waypoints.length >= 2 ? fetchOsrmPolyline('foot', walk2Waypoints) : []
-      ]);
-
-      // If map container was replaced while fetching, bail cleanly
+      const shapes = await Promise.all(paths.map(path => fetchOsrmPolyline(path.profile, path.points)));
       if (!containerEl.isConnected) return;
-
-      if (walk1Path.length >= 2) {
-        L.polyline(walk1Path, {
-          color: '#16B981',
-          weight: 4,
-          opacity: 0.92,
-          dashArray: '6, 8'
-        }).addTo(map);
-      }
-      if (busPath.length >= 2) {
-        drawAnimatedLine(
-          L,
-          map,
-          busPath,
-          { color: '#7839E8', weight: 5, opacity: 0.95 },
-          reduced
-        );
-      } else if (!bs && !as && origin && dest) {
-        const directWalk = await fetchOsrmPolyline('foot', [
-          [origin.lat, origin.lng],
-          [dest.lat, dest.lng]
-        ]);
-        L.polyline(directWalk, {
-          color: '#16B981',
-          weight: 4,
-          opacity: 0.92,
-          dashArray: '6, 8'
-        }).addTo(map);
-      }
-      if (walk2Path.length >= 2) {
-        L.polyline(walk2Path, {
-          color: '#16B981',
-          weight: 4,
-          opacity: 0.92,
-          dashArray: '6, 8'
-        }).addTo(map);
-      }
-
-      const allRoutePts = [...walk1Path, ...busPath, ...walk2Path];
-      if (allRoutePts.length >= 2) {
-        map.fitBounds(L.latLngBounds(allRoutePts).pad(0.14));
-      }
+      shapes.forEach((shape, index) => {
+        const { profile, color } = paths[index];
+        if (profile === 'foot') {
+          L.polyline(shape, { color, weight: 4, opacity: 0.92, dashArray: '6, 8' }).addTo(map);
+        } else {
+          drawAnimatedLine(L, map, shape, { color, weight: 5, opacity: 0.95 }, reduced);
+        }
+      });
+      const points = shapes.flat();
+      if (points.length >= 2) map.fitBounds(L.latLngBounds(points).pad(0.14));
     })();
   }
 
