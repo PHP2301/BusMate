@@ -511,6 +511,127 @@ body.mob-body {
 }
 
 /* ==========================================================================
+   Dashboard Map Banner (Matches Hero Banner with Embedded Live Mini-Map)
+   ========================================================================== */
+.dash-map-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 22px 20px;
+  margin-bottom: 18px;
+  background: linear-gradient(125deg, #5B24D8 0%, #7839E8 45%, #258BEE 100%);
+  box-shadow: 0 20px 48px rgba(120, 57, 232, 0.22), 0 4px 14px rgba(37, 139, 238, 0.14);
+  isolation: isolate;
+}
+
+@media (min-width: 860px) {
+  .dash-map-banner {
+    padding: 28px 32px;
+  }
+}
+
+[data-theme="dark"] .dash-map-banner {
+  background: linear-gradient(125deg, #3B188F 0%, #5B26C7 48%, #1A5FB4 100%);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+.dash-banner-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+  align-items: center;
+}
+
+@media (min-width: 860px) {
+  .dash-banner-grid {
+    grid-template-columns: 1fr 1.05fr;
+    gap: 28px;
+  }
+}
+
+.dash-banner-title {
+  margin: 0 0 10px;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+
+.dash-banner-desc {
+  margin: 0 0 20px;
+  font-size: 0.96rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.dash-banner-map-card {
+  border-radius: 18px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 18px 40px rgba(17, 12, 46, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+[data-theme="dark"] .dash-banner-map-card {
+  background: rgba(24, 28, 46, 0.95);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dash-banner-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-banner-map-canvas {
+  width: 100%;
+  height: 196px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  z-index: 1;
+}
+
+.dash-banner-map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dash-banner-map-route {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-banner-map-zoom {
+  flex-shrink: 0;
+  border: none;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dash-banner-map-zoom:hover {
+  background: var(--brand);
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
    Left-to-Right Slide & Text-Wipe Scroll Animations (GPU-Accelerated)
    ========================================================================== */
 @keyframes heroSlideLtr {

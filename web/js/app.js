@@ -828,7 +828,7 @@ function buildSessionCard(session) {
   return h('article', { className: 'mob-session-wrap reveal' }, ...cardChildren);
 }
 
-function buildPaydDashboardAnalytics(displayName, data, weeklyPayloads, weeklyStats) {
+function buildPaydDashboardAnalytics(displayName, data, weeklyPayloads, weeklyStats, mapCanvasEl) {
   let totalSessions = 0;
   let safeSessions = 0;
   for (const dayPayload of weeklyPayloads || []) {
@@ -846,15 +846,63 @@ function buildPaydDashboardAnalytics(displayName, data, weeklyPayloads, weeklySt
     0
   );
 
+  const openFullMap = () => {
+    if (firstSession && firstBus) {
+      appState.activeMapContext = { session: firstSession, option: firstBus };
+    }
+    window.location.hash = '#/map';
+  };
+
+  const bannerSummary = firstBus
+    ? `Tuyến ${firstBus.route_code} • Xuất phát ${formatTimeHHMM(firstSession.latest_departure_time)} → ${firstSession.destination_campus?.name || 'HUTECH'}`
+    : `Chưa có buổi học nào vào ${DAY_LABELS[data.day_of_week] || 'ngày này'} — chọn ngày khác bên dưới.`;
+
+  const banner = h(
+    'section',
+    { className: 'dash-map-banner' },
+    h('div', { className: 'min-banner-glow min-banner-glow-a', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-glow min-banner-glow-b', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-grid', 'aria-hidden': 'true' }),
+    h(
+      'div',
+      { className: 'dash-banner-grid' },
+      h(
+        'div',
+        { className: 'dash-banner-copy' },
+        h('span', { className: 'min-banner-badge hero-ltr', style: '--hero-delay:0ms;' }, `${(DAY_LABELS[data.day_of_week] || 'HÔM NAY').toUpperCase()} • ĐỆM ${data.effective_buffer_minutes} PHÚT`),
+        h('h1', { className: 'dash-banner-title hero-ltr', style: '--hero-delay:80ms;' }, `Chào ${displayName}`),
+        h('p', { className: 'dash-banner-desc hero-ltr', style: '--hero-delay:150ms;' }, bannerSummary),
+        h(
+          'div',
+          { className: 'min-hero-cta hero-ltr', style: '--hero-delay:220ms;' },
+          h('button', { type: 'button', className: 'btn min-banner-btn-primary', onclick: openFullMap }, 'Mở bản đồ lớn'),
+          h('a', { href: '#/profile?tab=info', className: 'btn min-banner-btn-ghost' }, `Đệm ${data.effective_buffer_minutes}p`)
+        )
+      ),
+      h(
+        'div',
+        { className: 'dash-banner-map-card hero-ltr', style: '--hero-delay:140ms;' },
+        h(
+          'div',
+          { className: 'dash-banner-map-head' },
+          h('span', { className: 'route-placard mono', style: 'background:var(--grad-primary);color:#fff;' }, firstBus ? `Tuyến ${firstBus.route_code}` : 'Bản đồ HUTECH'),
+          h('span', { className: 'mob-tag mob-tag-ok mono' }, firstBus ? `${formatTimeHHMM(firstSession.latest_departure_time)} • ${firstBus.total_minutes} phút` : '5 cơ sở TP.HCM')
+        ),
+        mapCanvasEl,
+        h(
+          'div',
+          { className: 'dash-banner-map-foot' },
+          h('span', { className: 'dash-banner-map-route' }, firstBus ? `${firstSession.origin?.label || 'Nhà ở'} → ${firstSession.destination_campus?.name || 'HUTECH'}` : 'Bản đồ lộ trình xe buýt TP.HCM'),
+          h('button', { type: 'button', className: 'dash-banner-map-zoom', onclick: openFullMap }, 'Phóng to')
+        )
+      )
+    )
+  );
+
   return h(
     'div',
     {},
-    h(
-      'div',
-      { className: 'mob-dash-top' },
-      h('h1', { className: 'mob-greeting-title' }, `Chào ${displayName}`),
-      h('a', { href: '#/profile', className: 'btn btn-sm btn-secondary' }, `Đệm ${data.effective_buffer_minutes}p`)
-    ),
+    banner,
     h(
       'div',
       { className: 'mob-kpi-grid' },
@@ -920,7 +968,42 @@ async function renderDashboardView(root) {
         loadRecommendations();
       };
 
-      mount(statsMount, buildPaydDashboardAnalytics(displayName, data, weeklyPayloads, weeklyStats, handleSelectDay));
+      const mapCanvasEl = h('div', { id: 'dash-banner-map', className: 'dash-banner-map-canvas', 'aria-label': 'Bản đồ lộ trình xe buýt đề xuất' });
+      destroyActiveMap();
+      mount(statsMount, buildPaydDashboardAnalytics(displayName, data, weeklyPayloads, weeklyStats, mapCanvasEl));
+
+      const bannerSession = (data.sessions || []).find((s) => s.best_option && s.best_option.mode === 'bus') || null;
+      if (bannerSession) {
+        appState.activeLeafletMap = renderRouteMap(mapCanvasEl, bannerSession, bannerSession.best_option);
+      } else if (typeof window.L !== 'undefined') {
+        const L = window.L;
+        const fallbackMap = L.map(mapCanvasEl, {
+          center: APP_CONFIG.DEFAULT_MAP_CENTER,
+          zoom: 13
+        });
+        L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+          subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+          maxZoom: 20,
+          attribution: '&copy; Google Maps'
+        }).addTo(fallbackMap);
+        L.circleMarker(APP_CONFIG.DEFAULT_MAP_CENTER, {
+          radius: 8,
+          color: '#ffffff',
+          weight: 2.5,
+          fillColor: '#7839E8',
+          fillOpacity: 1
+        }).bindPopup('<strong>HUTECH Saigon Campus</strong>').addTo(fallbackMap);
+        appState.activeLeafletMap = fallbackMap;
+      }
+      if (appState.activeLeafletMap) {
+        setTimeout(() => {
+          try {
+            appState.activeLeafletMap?.invalidateSize();
+          } catch {
+            // ignore
+          }
+        }, 180);
+      }
 
       metaSubtitle.textContent = `${DAY_LABELS[data.day_of_week] || ''} • Thời gian đệm áp dụng: ${data.effective_buffer_minutes} phút • Chỉ tuyến đi thẳng (v1)`;
 
