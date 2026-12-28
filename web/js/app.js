@@ -1126,6 +1126,7 @@ async function renderScheduleView(root) {
   const postImportBanner = h('div', { className: 'hidden' });
   const importPanelMount = h('div', { className: 'hidden' });
   const listWrap = h('div', { className: 'form-grid' });
+  const scheduleCountLabel = h('span', {}, 'Đang tải lịch học...');
 
   const resetForm = () => {
     editingId = null;
@@ -1142,16 +1143,17 @@ async function renderScheduleView(root) {
 
   const refreshList = async () => {
     const items = await busMateApi.getSchedule();
+    scheduleCountLabel.textContent = `${items.length} buổi học đã lưu • Tự động nhận diện 5 cơ sở`;
     if (!items.length) {
       mount(listWrap, h('div', { className: 'card' }, 'Chưa có buổi học nào. Hãy thêm buổi học hoặc dùng nút "Nhập thời khóa biểu".'));
       return;
     }
     mount(
       listWrap,
-      ...items.map((item) =>
+      ...items.map((item, idx) =>
         h(
           'div',
-          { className: 'card' },
+          { className: 'card reveal-ltr', style: `--reveal-delay:${idx * 70}ms;` },
           h(
             'div',
             { className: 'option-header' },
@@ -1205,6 +1207,7 @@ async function renderScheduleView(root) {
         )
       )
     );
+    observeReveals(listWrap);
   };
 
   /* ---------------- Import CSV/JSON Panel ---------------- */
@@ -1541,7 +1544,7 @@ async function renderScheduleView(root) {
     {
       type: 'button',
       id: 'btn-open-import',
-      className: 'btn btn-transit btn-sm',
+      className: 'btn min-banner-btn-primary',
       onclick: () => {
         importOpen = !importOpen;
         importPanelMount.classList.toggle('hidden', !importOpen);
@@ -1602,6 +1605,50 @@ async function renderScheduleView(root) {
     h('div', { style: 'display:flex;gap:8px;' }, submitBtn, cancelEditBtn)
   );
 
+  const schedBanner = h(
+    'section',
+    { className: 'dash-map-banner sched-hero-banner' },
+    h('div', { className: 'min-banner-glow min-banner-glow-a', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-glow min-banner-glow-b', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-grid', 'aria-hidden': 'true' }),
+    h(
+      'div',
+      { className: 'dash-banner-grid' },
+      h(
+        'div',
+        { className: 'dash-banner-copy' },
+        h('span', { className: 'min-banner-badge hero-ltr', style: '--hero-delay:0ms;' }, 'THỜI KHÓA BIỂU HUTECH • 5 CƠ SỞ'),
+        h('h1', { className: 'dash-banner-title hero-ltr', style: '--hero-delay:80ms;' }, 'Thời khóa biểu'),
+        h('p', { className: 'dash-banner-desc hero-ltr', style: '--hero-delay:150ms;' }, 'Nhập từng buổi học hoặc tải lên CSV / JSON để tự động đề xuất tuyến xe buýt tối ưu theo cơ sở.'),
+        h(
+          'div',
+          { className: 'min-hero-cta hero-ltr', style: '--hero-delay:220ms;' },
+          openImportBtn,
+          h('a', { href: '#/dashboard', className: 'btn min-banner-btn-ghost' }, 'Xem tuyến đề xuất')
+        )
+      ),
+      h(
+        'div',
+        { className: 'sched-banner-visual-card hero-ltr', style: '--hero-delay:140ms;' },
+        h(
+          'div',
+          { className: 'sched-banner-img-wrap' },
+          h('img', {
+            src: './assets/schedule-3d-banner.jpg',
+            alt: 'Minh họa thời khóa biểu 3D HUTECH BusMate',
+            className: 'sched-banner-img'
+          })
+        ),
+        h(
+          'div',
+          { className: 'dash-banner-map-foot' },
+          scheduleCountLabel,
+          h('span', { className: 'mob-tag mob-tag-room' }, 'CSV / JSON')
+        )
+      )
+    )
+  );
+
   mount(
     root,
     h(
@@ -1610,17 +1657,7 @@ async function renderScheduleView(root) {
       h(
         'div',
         { className: 'container' },
-        h(
-          'div',
-          { className: 'section-header' },
-          h(
-            'div',
-            {},
-            h('h1', { className: 'section-title' }, 'Thời khóa biểu'),
-            h('p', { className: 'section-subtitle' }, 'Nhập từng buổi học hoặc tải lên hàng loạt bằng CSV/JSON.')
-          ),
-          openImportBtn
-        ),
+        schedBanner,
         postImportBanner,
         importPanelMount,
         h('div', { className: 'grid-2', style: 'align-items:start;' }, form, listWrap)
