@@ -29,6 +29,37 @@ export const DEMO_SCENARIOS = Object.freeze([
 let supabaseClient = null;
 const fixtureCache = new Map();
 
+function isXamppMode() {
+  return !APP_CONFIG.IS_DEMO_MODE && APP_CONFIG.BACKEND_MODE === 'xampp';
+}
+
+async function xamppRequest(action, { method = 'GET', query = null, body = null } = {}) {
+  const params = new URLSearchParams({ action });
+  if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== null && v !== undefined && v !== '') {
+        params.set(k, String(v));
+      }
+    }
+  }
+  const url = `${APP_CONFIG.XAMPP_API_URL}?${params.toString()}`;
+  const opts = {
+    method,
+    credentials: 'include',
+    headers: {}
+  };
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const resp = await fetch(url, opts);
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || `Lỗi máy chủ XAMPP (${resp.status})`);
+  }
+  return data;
+}
+
 async function loadFixture(filename) {
   if (fixtureCache.has(filename)) {
     return structuredClone(fixtureCache.get(filename));
@@ -121,7 +152,7 @@ function getDefaultDemoState() {
         room: 'E1-02.04'
       }
     ],
-    favoriteRouteIds: ['r1000000-0000-4000-8000-000000000001']
+    favoriteRouteIds: ['r1500000-0000-4000-8000-000000000150']
   };
 }
 
@@ -365,6 +396,7 @@ async function computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes) {
               ...as,
               distance_meters: Number(walkToCampusM.toFixed(1))
             },
+            intermediate_stops: stops.slice(i, j + 1),
             walk_to_stop_minutes: walkToStopMin,
             wait_minutes: waitMin,
             in_vehicle_minutes: inVehicleMin,
@@ -458,10 +490,40 @@ export const busMateApi = {
     return APP_CONFIG.IS_DEMO_MODE;
   },
 
+  async getSyncState() {
+    if (APP_CONFIG.IS_DEMO_MODE) {
+      const state = readDemoState();
+      return {
+        ok: true,
+        fingerprint: JSON.stringify({
+          s: state.schedule,
+          p: state.places,
+          f: state.favoriteRouteIds,
+          pr: state.profile
+        }),
+        server_time: new Date().toTimeString().slice(0, 8),
+        authenticated: Boolean(state.signedIn)
+      };
+    }
+    if (isXamppMode()) {
+      return xamppRequest('sync_state');
+    }
+    return {
+      ok: true,
+      fingerprint: null,
+      server_time: new Date().toTimeString().slice(0, 8),
+      authenticated: Boolean(await this.getSession())
+    };
+  },
+
   async getSession() {
     if (APP_CONFIG.IS_DEMO_MODE) {
       const state = readDemoState();
       return state.signedIn ? { user: state.user } : null;
+    }
+    if (isXamppMode()) {
+      const data = await xamppRequest('session');
+      return data.session || null;
     }
     const sb = await getSupabase();
     const { data } = await sb.auth.getSession();
@@ -475,6 +537,9 @@ export const busMateApi = {
       state.user.email = email || state.user.email;
       writeDemoState(state);
       return { user: state.user };
+    }
+    if (isXamppMode()) {
+      return xamppRequest('signin', { method: 'POST', body: { email, password } });
     }
     const sb = await getSupabase();
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
@@ -490,6 +555,12 @@ export const busMateApi = {
       state.profile.full_name = fullName || state.profile.full_name;
       writeDemoState(state);
       return { user: state.user };
+    }
+    if (isXamppMode()) {
+      return xamppRequest('signup', {
+        method: 'POST',
+        body: { email, password, full_name: fullName || '' }
+      });
     }
     const sb = await getSupabase();
     const { data, error } = await sb.auth.signUp({
@@ -508,6 +579,10 @@ export const busMateApi = {
       writeDemoState(state);
       return;
     }
+    if (isXamppMode()) {
+      await xamppRequest('signout', { method: 'POST' });
+      return;
+    }
     const sb = await getSupabase();
     await sb.auth.signOut();
   },
@@ -515,6 +590,11 @@ export const busMateApi = {
   async getProfile() {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return readDemoState().profile;
+    }
+    if (isXamppMode()) {
+      const session = await this.getSession();
+      if (!session) return null;
+      return xamppRequest('profile');
     }
     const sb = await getSupabase();
     const session = await this.getSession();
@@ -540,6 +620,9 @@ export const busMateApi = {
       writeDemoState(state);
       return state.profile;
     }
+    if (isXamppMode()) {
+      return xamppRequest('profile_update', { method: 'POST', body: safePatch });
+    }
     const sb = await getSupabase();
     const session = await this.getSession();
     if (!session) throw new Error('Vui lòng đăng nhập để lưu cài đặt.');
@@ -557,6 +640,9 @@ export const busMateApi = {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return loadFixture('campuses.json');
     }
+    if (isXamppMode()) {
+      return xamppRequest('campuses');
+    }
     try {
       const sb = await getSupabase();
       const { data, error } = await sb.from('campuses').select('*').order('code', { ascending: true });
@@ -571,6 +657,9 @@ export const busMateApi = {
   async getBusRoutes() {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return loadFixture('bus_routes.json');
+    }
+    if (isXamppMode()) {
+      return xamppRequest('bus_routes');
     }
     try {
       const sb = await getSupabase();
@@ -588,6 +677,11 @@ export const busMateApi = {
   async getSavedPlaces() {
     if (APP_CONFIG.IS_DEMO_MODE) {
       return readDemoState().places;
+    }
+    if (isXamppMode()) {
+      const session = await this.getSession();
+      if (!session) return [];
+      return xamppRequest('saved_places');
     }
     const session = await this.getSession();
     if (!session) return [];
@@ -618,6 +712,9 @@ export const busMateApi = {
       state.places.unshift(next);
       writeDemoState(state);
       return next;
+    }
+    if (isXamppMode()) {
+      return xamppRequest('saved_places_save', { method: 'POST', body: placeInput });
     }
 
     const sb = await getSupabase();
@@ -655,6 +752,10 @@ export const busMateApi = {
       writeDemoState(state);
       return;
     }
+    if (isXamppMode()) {
+      await xamppRequest('saved_places_delete', { method: 'POST', body: { id: placeId } });
+      return;
+    }
     const sb = await getSupabase();
     const { error } = await sb.from('saved_places').delete().eq('id', placeId);
     if (error) throw error;
@@ -669,6 +770,11 @@ export const busMateApi = {
         .filter((s) => (dayOfWeek ? Number(s.day_of_week) === Number(dayOfWeek) : true))
         .map((s) => ({ ...s, campuses: campusMap.get(s.campus_id) || null }))
         .sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time));
+    }
+    if (isXamppMode()) {
+      const session = await this.getSession();
+      if (!session) return [];
+      return xamppRequest('schedule', { query: { day: dayOfWeek } });
     }
     const session = await this.getSession();
     if (!session) return [];
@@ -694,6 +800,9 @@ export const busMateApi = {
       }
       writeDemoState(state);
       return item;
+    }
+    if (isXamppMode()) {
+      return xamppRequest('schedule_upsert', { method: 'POST', body: item });
     }
     const sb = await getSupabase();
     const session = await this.getSession();
@@ -769,6 +878,8 @@ export const busMateApi = {
         });
       });
       writeDemoState(state);
+    } else if (isXamppMode()) {
+      await xamppRequest('schedule_import', { method: 'POST', body: { rows: toInsert } });
     } else {
       const sb = await getSupabase();
       const session = await this.getSession();
@@ -805,6 +916,10 @@ export const busMateApi = {
       writeDemoState(state);
       return;
     }
+    if (isXamppMode()) {
+      await xamppRequest('schedule_delete', { method: 'POST', body: { id } });
+      return;
+    }
     const sb = await getSupabase();
     const { error } = await sb.from('class_schedule').delete().eq('id', id);
     if (error) throw error;
@@ -818,6 +933,11 @@ export const busMateApi = {
       return state.favoriteRouteIds
         .filter((id) => routeMap.has(id))
         .map((id) => ({ id: `fav-${id}`, route_id: id, bus_routes: routeMap.get(id) }));
+    }
+    if (isXamppMode()) {
+      const session = await this.getSession();
+      if (!session) return [];
+      return xamppRequest('favorites');
     }
     const session = await this.getSession();
     if (!session) return [];
@@ -839,6 +959,13 @@ export const busMateApi = {
         : [routeId, ...state.favoriteRouteIds];
       writeDemoState(state);
       return !exists;
+    }
+    if (isXamppMode()) {
+      const res = await xamppRequest('favorites_toggle', {
+        method: 'POST',
+        body: { route_id: routeId }
+      });
+      return Boolean(res.favorited);
     }
     const sb = await getSupabase();
     const session = await this.getSession();
@@ -864,7 +991,8 @@ export const busMateApi = {
   },
 
   /**
-   * Calls POST /rest/v1/rpc/recommend_routes (v1) in Live mode,
+   * Calls POST /rest/v1/rpc/recommend_routes (v1) in Live Supabase mode,
+   * GET ./api/index.php?action=recommend_routes in XAMPP MySQL mode,
    * or computes from local Demo state / canonical fixture JSON in Demo mode.
    */
   async recommendRoutes(dayOfWeek, bufferMinutes = null, demoScenarioId = 'live_demo_schedule') {
@@ -885,8 +1013,17 @@ export const busMateApi = {
 
     const session = await this.getSession();
     if (!session) {
-      // Unauthenticated in Live mode: fall back to calculating from demo state so visitors can preview
+      // Unauthenticated in Live/XAMPP mode: fall back to calculating from demo state so visitors can preview
       return computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes);
+    }
+
+    if (isXamppMode()) {
+      return xamppRequest('recommend_routes', {
+        query: {
+          day: Number(dayOfWeek),
+          buffer: bufferMinutes !== null && bufferMinutes !== undefined ? clampBufferMinutes(bufferMinutes) : ''
+        }
+      });
     }
 
     const sb = await getSupabase();

@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Tự động chọn tuyến xe buýt và tính giờ xuất phát tối ưu theo thời khóa biểu giữa các cơ sở HUTECH." />
-  <title>HUTECH BusMate</title>
+  <meta name="description" content="BusMate — Lộ trình xe buýt tối ưu theo lịch học HUTECH." />
+  <title>BusMate</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-  <!-- Fonts: Be Vietnam Pro (Vietnamese-first geometric sans) + JetBrains Mono (tabular times & route codes) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Leaflet 1.9.4 pinned with SRI integrity -->
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -20,77 +19,72 @@
   />
 
   <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/payd-theme.css" />
 </head>
-<body>
-  <!-- Demo mode banner (populated dynamically when Supabase keys are not configured) -->
+<body class="mob-body">
   <div id="demo-banner" class="demo-banner hidden" role="status" aria-live="polite"></div>
 
-  <!-- Top Navigation Shell -->
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="#/" class="brand" aria-label="Trang chủ">
-        <span class="brand-mark" aria-hidden="true">BM</span>
-        <span class="brand-name" data-app-name></span>
+  <!-- Minimal Colorful 3-Part Single-Row Header: Logo | Navigation | User Profile -->
+  <header class="mob-header">
+    <div class="mob-header-inner">
+      <a href="#/" class="mob-brand" aria-label="Trang chủ BusMate">
+        <img src="./favicon.svg" alt="" width="30" height="30" class="mob-brand-icon" />
+        <span class="mob-brand-name">BusMate</span>
       </a>
 
-      <nav class="desktop-nav" aria-label="Điều hướng chính">
-        <a href="#/dashboard" class="nav-link" data-route="dashboard">Đề xuất</a>
-        <a href="#/schedule" class="nav-link" data-route="schedule">Thời khóa biểu</a>
-        <a href="#/places" class="nav-link" data-route="places">Nơi ở</a>
-        <a href="#/map" class="nav-link" data-route="map">Bản đồ</a>
-        <a href="#/favorites" class="nav-link" data-route="favorites">Yêu thích</a>
-        <a href="#/settings" class="nav-link" data-route="settings">Cài đặt</a>
+      <nav class="mob-pill-nav" aria-label="Điều hướng chính">
+        <div class="mob-pill-track">
+          <a href="#/" class="nav-link mob-nav-pill" data-route="landing">Giới thiệu</a>
+          <a href="#/dashboard" class="nav-link mob-nav-pill" data-route="dashboard">Đề xuất</a>
+          <a href="#/schedule" class="nav-link mob-nav-pill" data-route="schedule">Lịch học</a>
+          <a href="#/favorites" class="nav-link mob-nav-pill" data-route="favorites">Yêu thích</a>
+        </div>
       </nav>
 
-      <div class="header-actions">
-        <button id="theme-toggle-btn" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng tối" title="Sáng / Tối">
-          <span id="theme-toggle-icon" aria-hidden="true">☾</span>
+      <div class="mob-header-actions">
+        <span id="payd-live-status" class="mob-live-pill">
+          <span id="payd-live-label">Live</span>
+        </span>
+
+        <button id="theme-toggle-btn" class="mob-theme-btn" type="button" aria-label="Chuyển giao diện Sáng Tối">
+          <span id="theme-toggle-icon">Tối</span>
         </button>
-        <a id="header-auth-link" href="#/auth" class="btn btn-sm btn-primary">Đăng nhập</a>
+
+        <div id="mob-profile-wrap" class="mob-profile-wrap">
+          <button id="header-auth-link" type="button" class="mob-account-pill" aria-haspopup="menu" aria-expanded="false">
+            <span id="payd-avatar" class="mob-avatar">BM</span>
+            <span id="payd-profile-name" class="mob-account-name">Đăng nhập</span>
+          </button>
+          <div id="mob-profile-menu" class="mob-profile-dropdown hidden" role="menu">
+            <a href="#/profile?tab=info" class="mob-dd-item" role="menuitem">Thông tin cá nhân</a>
+            <a href="#/profile?tab=places" class="mob-dd-item" role="menuitem">Điều chỉnh nơi ở</a>
+            <a href="#/profile?tab=schedule" class="mob-dd-item" role="menuitem">Lịch học cá nhân</a>
+            <div class="mob-dd-divider"></div>
+            <button id="mob-dd-logout" type="button" class="mob-dd-item mob-dd-danger" role="menuitem">Đăng xuất</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- Main View Mount -->
-  <main id="app-root" class="app-root" tabindex="-1"></main>
+  <main id="app-root" class="app-root mob-main" tabindex="-1"></main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav id="mobile-nav" class="mobile-nav" aria-label="Điều hướng di động">
-    <a href="#/dashboard" class="mobile-nav-item" data-route="dashboard">
-      <span class="mobile-nav-icon" aria-hidden="true">🚌</span>
-      <span>Đề xuất</span>
-    </a>
-    <a href="#/schedule" class="mobile-nav-item" data-route="schedule">
-      <span class="mobile-nav-icon" aria-hidden="true">📅</span>
-      <span>Lịch học</span>
-    </a>
-    <a href="#/places" class="mobile-nav-item" data-route="places">
-      <span class="mobile-nav-icon" aria-hidden="true">🏠</span>
-      <span>Nơi ở</span>
-    </a>
-    <a href="#/map" class="mobile-nav-item" data-route="map">
-      <span class="mobile-nav-icon" aria-hidden="true">🗺️</span>
-      <span>Bản đồ</span>
-    </a>
-    <a href="#/settings" class="mobile-nav-item" data-route="settings">
-      <span class="mobile-nav-icon" aria-hidden="true">⚙️</span>
-      <span>Cài đặt</span>
-    </a>
+  <!-- Mobile Bottom Navigation (text-only, zero icons) -->
+  <nav id="mobile-nav" class="mobile-nav mob-mobile-nav" aria-label="Điều hướng di động">
+    <a href="#/" class="mobile-nav-item" data-route="landing">Giới thiệu</a>
+    <a href="#/dashboard" class="mobile-nav-item" data-route="dashboard">Đề xuất</a>
+    <a href="#/schedule" class="mobile-nav-item" data-route="schedule">Lịch học</a>
+    <a href="#/favorites" class="mobile-nav-item" data-route="favorites">Yêu thích</a>
   </nav>
 
-  <!-- Toast feedback container -->
   <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
-  <!-- Optional generated runtime environment (gitignored; gracefully ignored if missing) -->
   <script src="./runtime-env.js" onerror="window.__BUSMATE_ENV__ = { IS_DEMO_MODE: true };"></script>
-
-  <!-- Leaflet 1.9.4 JS pinned with SRI integrity -->
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
-
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>

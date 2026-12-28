@@ -21,11 +21,17 @@ const resolvedUrl = hasRealValue(runtimeEnv.SUPABASE_URL) ? runtimeEnv.SUPABASE_
 const resolvedAnonKey = hasRealValue(runtimeEnv.SUPABASE_ANON_KEY)
   ? runtimeEnv.SUPABASE_ANON_KEY.trim()
   : '';
-const isDemoMode = runtimeEnv.IS_DEMO_MODE === true || !resolvedUrl || !resolvedAnonKey;
+const backendMode = runtimeEnv.BACKEND_MODE === 'xampp' ? 'xampp' : 'supabase';
+const xamppApiUrl = runtimeEnv.XAMPP_API_URL || './api/index.php';
+const isDemoMode =
+  runtimeEnv.IS_DEMO_MODE === true ||
+  (backendMode !== 'xampp' && (!resolvedUrl || !resolvedAnonKey));
 
 export const APP_CONFIG = Object.freeze({
   APP_NAME: 'HUTECH BusMate',
   API_CONTRACT_VERSION: 'v1',
+  BACKEND_MODE: backendMode,
+  XAMPP_API_URL: xamppApiUrl,
   SUPABASE_URL: resolvedUrl,
   SUPABASE_ANON_KEY: resolvedAnonKey,
   IS_DEMO_MODE: isDemoMode,

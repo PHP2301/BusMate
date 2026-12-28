@@ -1,56 +1,65 @@
 [
-  {
-    "id": "r1000000-0000-4000-8000-000000000001",
-    "route_code": "MAU-01",
-    "name": "Tuyến mẫu 01: Điện Biên Phủ - Ung Văn Khiêm - Xa lộ Hà Nội - KCNC Thủ Đức",
-    "first_trip_time": "05:30:00",
-    "last_trip_time": "21:00:00",
-    "headway_minutes": 10,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  },
-  {
-    "id": "r1000000-0000-4000-8000-000000000002",
-    "route_code": "MAU-02",
-    "name": "Tuyến mẫu 02: Trung tâm Bình Thạnh - Điện Biên Phủ - Phạm Văn Đồng - KCNC Thủ Đức",
-    "first_trip_time": "05:45:00",
-    "last_trip_time": "20:30:00",
-    "headway_minutes": 14,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  },
-  {
-    "id": "r1000000-0000-4000-8000-000000000003",
-    "route_code": "MAU-03",
-    "name": "Tuyến mẫu 03: Bến xe cũ Bình Thạnh - Ung Văn Khiêm - Thảo Điền - KCNC Thủ Đức",
-    "first_trip_time": "06:00:00",
-    "last_trip_time": "20:00:00",
-    "headway_minutes": 18,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  },
-  {
-    "id": "r1000000-0000-4000-8000-000000000004",
-    "route_code": "MAU-04",
-    "name": "Tuyến mẫu 04: KCNC Thủ Đức (Khu R, E) - Xa lộ Hà Nội - Ung Văn Khiêm - Điện Biên Phủ",
-    "first_trip_time": "05:30:00",
-    "last_trip_time": "21:00:00",
-    "headway_minutes": 10,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  },
-  {
-    "id": "r1000000-0000-4000-8000-000000000005",
-    "route_code": "MAU-05",
-    "name": "Tuyến mẫu 05: Nội khu Bình Thạnh (Điện Biên Phủ - Hàng Xanh - Ung Văn Khiêm)",
-    "first_trip_time": "06:00:00",
-    "last_trip_time": "21:30:00",
-    "headway_minutes": 12,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  },
-  {
-    "id": "r1000000-0000-4000-8000-000000000006",
-    "route_code": "MAU-06",
-    "name": "Tuyến mẫu 06: KCNC Thủ Đức (Khu R, E) - Bình Triệu - Ung Văn Khiêm - Điện Biên Phủ",
-    "first_trip_time": "06:00:00",
-    "last_trip_time": "20:30:00",
-    "headway_minutes": 16,
-    "source_note": "Dữ liệu mẫu, cần đối chiếu nguồn chính thức (Trung tâm Quản lý Giao thông công cộng TP.HCM)"
-  }
+    {
+        "id": "r0100000-0000-4000-8000-000000000010",
+        "route_code": "10",
+        "name": "Tuyến 10: Bến xe Miền Tây – Điện Biên Phủ – Hàng Xanh – Xa lộ Hà Nội – Khu E HUTECH – ĐHQG",
+        "first_trip_time": "05:00:00",
+        "last_trip_time": "20:30:00",
+        "headway_minutes": 14,
+        "source_note": "Tuyến buýt TP.HCM kết nối trực tiếp trục Điện Biên Phủ – Xa lộ Hà Nội – Khu E HUTECH"
+    },
+    {
+        "id": "r1500000-0000-4000-8000-000000000150",
+        "route_code": "150",
+        "name": "Tuyến 150: Bến xe Chợ Lớn – Điện Biên Phủ – Hàng Xanh – Xa lộ Hà Nội – Khu E HUTECH (KCNC)",
+        "first_trip_time": "04:30:00",
+        "last_trip_time": "21:00:00",
+        "headway_minutes": 8,
+        "source_note": "Tuyến buýt TP.HCM đi thẳng từ cổng 475A Điện Biên Phủ đến Khu Công nghệ cao (HUTECH Khu E)"
+    },
+    {
+        "id": "r1500000-0000-4000-8000-000000000151",
+        "route_code": "150-V",
+        "name": "Tuyến 150 (Chiều về): Khu E HUTECH (KCNC) – Xa lộ Hà Nội – Cầu Sài Gòn – Điện Biên Phủ",
+        "first_trip_time": "04:30:00",
+        "last_trip_time": "21:00:00",
+        "headway_minutes": 8,
+        "source_note": "Tuyến buýt 150 chiều về từ Khu E HUTECH về trung tâm Bình Thạnh (Khu A/B, D)"
+    },
+    {
+        "id": "r0190000-0000-4000-8000-000000000019",
+        "route_code": "19",
+        "name": "Tuyến 19: Bến Thành – Điện Biên Phủ (Khu D, A/B) – Ung Văn Khiêm (Khu U) – Cầu Bình Triệu – ĐHQG",
+        "first_trip_time": "05:00:00",
+        "last_trip_time": "20:30:00",
+        "headway_minutes": 10,
+        "source_note": "Tuyến buýt TP.HCM đi qua Điện Biên Phủ và đường Ung Văn Khiêm (Khu U)"
+    },
+    {
+        "id": "r0430000-0000-4000-8000-000000000043",
+        "route_code": "43",
+        "name": "Tuyến 43: Bến xe Miền Đông – Ung Văn Khiêm (Khu U) – Điện Biên Phủ (Khu A/B, Khu D)",
+        "first_trip_time": "05:15:00",
+        "last_trip_time": "20:30:00",
+        "headway_minutes": 12,
+        "source_note": "Tuyến buýt TP.HCM kết nối nhanh giữa các cơ sở Bình Thạnh (Khu U ↔ Khu A/B ↔ Khu D)"
+    },
+    {
+        "id": "r0550000-0000-4000-8000-000000000055",
+        "route_code": "55",
+        "name": "Tuyến 55: CVPM Quang Trung – Hàng Xanh – Điện Biên Phủ – Khu Công nghệ cao (Khu E & Khu R)",
+        "first_trip_time": "05:00:00",
+        "last_trip_time": "20:30:00",
+        "headway_minutes": 12,
+        "source_note": "Tuyến buýt TP.HCM đi thẳng từ Điện Biên Phủ vào sâu Khu Công nghệ cao (HUTECH Khu E & Khu R)"
+    },
+    {
+        "id": "r0550000-0000-4000-8000-000000000056",
+        "route_code": "55-V",
+        "name": "Tuyến 55 (Chiều về): Khu Công nghệ cao (Khu R, Khu E) – Xa lộ Hà Nội – Điện Biên Phủ",
+        "first_trip_time": "05:00:00",
+        "last_trip_time": "20:30:00",
+        "headway_minutes": 12,
+        "source_note": "Tuyến buýt 55 chiều về từ Khu R & Khu E về HUTECH Bình Thạnh"
+    }
 ]
