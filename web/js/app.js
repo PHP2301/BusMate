@@ -367,8 +367,8 @@ async function renderAuthView(root) {
     h('label', { for: 'auth-fullname' }, 'Họ và tên sinh viên'),
     h('input', { id: 'auth-fullname', type: 'text', placeholder: 'Nguyễn Văn A' })
   );
-  const emailInput = h('input', { id: 'auth-email', type: 'email', required: true, placeholder: 'mssv@hutech.edu.vn' });
-  const passwordInput = h('input', { id: 'auth-password', type: 'password', required: true, minlength: '6', placeholder: 'Tối thiểu 6 ký tự' });
+  const emailInput = h('input', { id: 'auth-email', type: 'text', required: true, placeholder: 'admin hoặc email@hutech.edu.vn' });
+  const passwordInput = h('input', { id: 'auth-password', type: 'password', required: true, placeholder: 'Nhập mật khẩu' });
   const submitBtn = h('button', { type: 'submit', className: 'btn btn-primary' }, 'Đăng nhập');
   const toggleBtn = h('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, 'Chưa có tài khoản? Đăng ký');
 
@@ -420,7 +420,7 @@ async function renderAuthView(root) {
       }
     },
     nameFieldWrap,
-    h('div', { className: 'field' }, h('label', { for: 'auth-email' }, 'Email'), emailInput),
+    h('div', { className: 'field' }, h('label', { for: 'auth-email' }, 'Tên đăng nhập / Email'), emailInput),
     h('div', { className: 'field' }, h('label', { for: 'auth-password' }, 'Mật khẩu'), passwordInput),
     statusBox,
     submitBtn
@@ -433,13 +433,13 @@ async function renderAuthView(root) {
           type: 'button',
           className: 'btn btn-transit',
           onclick: async () => {
-            await busMateApi.signIn('sinhvien.demo@hutech.edu.vn', 'demo1234');
+            await busMateApi.signIn('admin', '1');
             await updateHeaderAuthButton();
-            showToast('Đã vào Chế độ Demo bằng tài khoản mẫu.');
+            showToast('Đã đăng nhập bằng tài khoản admin.');
             window.location.hash = '#/dashboard';
           }
         },
-        'Vào ngay bằng Chế độ Demo'
+        'Đăng nhập nhanh (admin / 1)'
       )
     : null;
 

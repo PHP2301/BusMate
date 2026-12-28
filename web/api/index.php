@@ -173,11 +173,23 @@ try {
             $email = strtolower(trim((string)($body['email'] ?? '')));
             $password = (string)($body['password'] ?? '');
 
+            // Hardcoded admin account: user = admin, pass = 1
+            if ($email === 'admin' && $password === '1') {
+                $adm = $pdo->query("SELECT id, email, role FROM users WHERE role = 'admin' OR email = 'phamphuoclk23012005@gmail.com' LIMIT 1")->fetch();
+                $user = [
+                    'id' => $adm ? $adm['id'] : '4d6f57e6-19e5-4bf0-a271-a553014a8532',
+                    'email' => $adm ? $adm['email'] : 'admin',
+                    'role' => 'admin',
+                ];
+                $_SESSION['busmate_user'] = $user;
+                json_out(['user' => $user, 'session' => ['user' => $user]]);
+            }
+
             $stmt = $pdo->prepare('SELECT id, email, password_hash, role FROM users WHERE email = ?');
             $stmt->execute([$email]);
             $row = $stmt->fetch();
             if (!$row || !password_verify($password, $row['password_hash'])) {
-                json_err('Email hoặc mật khẩu không đúng.', 401);
+                json_err('Tên đăng nhập hoặc mật khẩu không đúng.', 401);
             }
 
             $user = ['id' => $row['id'], 'email' => $row['email'], 'role' => $row['role'] ?? 'student'];

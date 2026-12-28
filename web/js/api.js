@@ -543,15 +543,30 @@ export const busMateApi = {
   },
 
   async signIn(email, password) {
+    const cleanUser = String(email || '').trim().toLowerCase();
+    const cleanPass = String(password || '');
+
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
-      state.signedIn = true;
-      state.user.email = email || state.user.email;
-      writeDemoState(state);
-      return { user: state.user };
+      if (cleanUser === 'admin' && cleanPass === '1') {
+        const state = readDemoState();
+        state.signedIn = true;
+        state.user = {
+          id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
+          email: 'admin',
+          role: 'admin'
+        };
+        state.profile = {
+          ...state.profile,
+          id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
+          role: 'admin'
+        };
+        writeDemoState(state);
+        return { user: state.user };
+      }
+      throw new Error('Sai tên đăng nhập hoặc mật khẩu. Dùng tài khoản: admin / 1');
     }
     if (isXamppMode()) {
-      return xamppRequest('signin', { method: 'POST', body: { email, password } });
+      return xamppRequest('signin', { method: 'POST', body: { email: cleanUser, password: cleanPass } });
     }
     const sb = await getSupabase();
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
