@@ -327,40 +327,48 @@ async function renderLandingView(root) {
 
   const hero = h(
     'section',
-    { className: 'min-hero' },
+    { className: 'min-hero-banner' },
+    h('div', { className: 'min-banner-glow min-banner-glow-a', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-glow min-banner-glow-b', 'aria-hidden': 'true' }),
+    h('div', { className: 'min-banner-grid', 'aria-hidden': 'true' }),
     h(
       'div',
-      {},
+      { className: 'min-hero' },
       h(
-        'h1',
-        { className: 'min-hero-title' },
-        'Đi học đúng giờ.',
-        h('br'),
-        h('span', {}, 'Chọn tuyến xe thông minh.')
+        'div',
+        { className: 'min-hero-copy' },
+        h('span', { className: 'min-banner-badge hero-ltr', style: '--hero-delay:0ms;' }, 'HUTECH BUSMATE • 5 CƠ SỞ TP.HCM'),
+        h(
+          'h1',
+          { className: 'min-hero-title hero-ltr', style: '--hero-delay:90ms;' },
+          'Đi học đúng giờ.',
+          h('br'),
+          h('span', {}, 'Chọn tuyến xe thông minh.')
+        ),
+        h('p', { className: 'min-hero-desc hero-ltr', style: '--hero-delay:180ms;' }, 'Lộ trình xe buýt tối ưu theo lịch học HUTECH.'),
+        h(
+          'div',
+          { className: 'min-hero-cta hero-ltr', style: '--hero-delay:260ms;' },
+          h('a', { href: '#/dashboard', className: 'btn min-banner-btn-primary' }, 'Xem đề xuất'),
+          h('a', { href: '#/schedule', className: 'btn min-banner-btn-ghost' }, 'Nhập lịch học')
+        )
       ),
-      h('p', { className: 'min-hero-desc' }, 'Lộ trình xe buýt tối ưu theo lịch học HUTECH.'),
       h(
         'div',
-        { className: 'min-hero-cta' },
-        h('a', { href: '#/dashboard', className: 'btn btn-primary' }, 'Xem đề xuất'),
-        h('a', { href: '#/schedule', className: 'btn btn-secondary' }, 'Nhập lịch học')
-      )
-    ),
-    h(
-      'div',
-      { className: 'transit-stage', style: 'border-radius:16px;box-shadow:var(--shadow-md);border:1px solid var(--border);background:var(--surface);padding:18px;' },
-      h(
-        'div',
-        { className: 'transit-stage-header', style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;' },
-        h('span', { className: 'route-placard mono', style: 'background:var(--grad-primary);color:#fff;' }, 'Tuyến 150'),
-        h('span', { className: 'mob-tag mob-tag-ok mono' }, '07:25 • 63 phút')
-      ),
-      createHeroTransitSvg(),
-      h(
-        'div',
-        { className: 'stage-preview-footer', style: 'display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:0.84rem;font-weight:600;color:var(--text-secondary);' },
-        h('span', {}, 'Saigon (A/B) → Thủ Đức (E)'),
-        h('span', { className: 'mob-tag mob-tag-room' }, 'Đệm 10 phút')
+        { className: 'transit-stage min-banner-stage hero-ltr', style: '--hero-delay:180ms;' },
+        h(
+          'div',
+          { className: 'transit-stage-header', style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;' },
+          h('span', { className: 'route-placard mono', style: 'background:var(--grad-primary);color:#fff;' }, 'Tuyến 150'),
+          h('span', { className: 'mob-tag mob-tag-ok mono' }, '07:25 • 63 phút')
+        ),
+        createHeroTransitSvg(),
+        h(
+          'div',
+          { className: 'stage-preview-footer', style: 'display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:0.84rem;font-weight:600;color:var(--text-secondary);' },
+          h('span', {}, 'Saigon (A/B) → Thủ Đức (E)'),
+          h('span', { className: 'mob-tag mob-tag-room' }, 'Đệm 10 phút')
+        )
       )
     )
   );
@@ -373,21 +381,21 @@ async function renderLandingView(root) {
       { className: 'min-feature-grid' },
       h(
         'a',
-        { href: '#/schedule', className: 'min-feature-card fc-purple' },
-        h('span', { className: 'min-feature-kicker' }, 'IMPORT LỊCH HỌC'),
-        h('h3', { className: 'min-feature-title' }, 'Nhập CSV / JSON')
+        { href: '#/schedule', className: 'min-feature-card fc-purple reveal-ltr', style: '--reveal-delay:0ms;' },
+        h('span', { className: 'min-feature-kicker reveal-text-wipe', style: '--reveal-delay:80ms;' }, 'IMPORT LỊCH HỌC'),
+        h('h3', { className: 'min-feature-title reveal-text-wipe', style: '--reveal-delay:150ms;' }, 'Nhập CSV / JSON')
       ),
       h(
         'a',
-        { href: '#/dashboard', className: 'min-feature-card fc-green' },
-        h('span', { className: 'min-feature-kicker' }, 'THỐNG KÊ'),
-        h('h3', { className: 'min-feature-title' }, 'Tiết kiệm thời gian')
+        { href: '#/dashboard', className: 'min-feature-card fc-green reveal-ltr', style: '--reveal-delay:110ms;' },
+        h('span', { className: 'min-feature-kicker reveal-text-wipe', style: '--reveal-delay:190ms;' }, 'THỐNG KÊ'),
+        h('h3', { className: 'min-feature-title reveal-text-wipe', style: '--reveal-delay:260ms;' }, 'Tiết kiệm thời gian')
       ),
       h(
         'a',
-        { href: '#/map', className: 'min-feature-card fc-blue' },
-        h('span', { className: 'min-feature-kicker' }, 'BẢN ĐỒ'),
-        h('h3', { className: 'min-feature-title' }, '5 cơ sở HUTECH')
+        { href: '#/map', className: 'min-feature-card fc-blue reveal-ltr', style: '--reveal-delay:220ms;' },
+        h('span', { className: 'min-feature-kicker reveal-text-wipe', style: '--reveal-delay:300ms;' }, 'BẢN ĐỒ'),
+        h('h3', { className: 'min-feature-title reveal-text-wipe', style: '--reveal-delay:370ms;' }, '5 cơ sở HUTECH')
       )
     )
   );
@@ -395,27 +403,32 @@ async function renderLandingView(root) {
   const campusSection = h(
     'section',
     { className: 'min-section' },
-    h('h2', { className: 'min-section-title' }, 'Các cơ sở HUTECH'),
+    h(
+      'div',
+      { className: 'reveal-ltr', style: '--reveal-delay:0ms;' },
+      h('h2', { className: 'min-section-title reveal-text-wipe', style: '--reveal-delay:60ms;' }, 'Các cơ sở HUTECH')
+    ),
     h(
       'div',
       { className: 'min-campus-grid' },
-      ...campuses.map((c) =>
+      ...campuses.map((c, idx) =>
         h(
           'div',
-          { className: 'min-campus-card' },
+          { className: 'min-campus-card reveal-ltr', style: `--reveal-delay:${idx * 90}ms;` },
           h(
             'div',
             { className: 'min-campus-top' },
-            h('span', { className: 'min-campus-name' }, c.name),
+            h('span', { className: 'min-campus-name reveal-text-wipe', style: `--reveal-delay:${idx * 90 + 70}ms;` }, c.name),
             h('span', { className: 'mob-tag mob-tag-room mono' }, c.code)
           ),
-          h('p', { className: 'min-campus-addr', title: c.address }, c.address)
+          h('p', { className: 'min-campus-addr reveal-text-wipe', style: `--reveal-delay:${idx * 90 + 130}ms;`, title: c.address }, c.address)
         )
       )
     )
   );
 
   mount(root, hero, features, campusSection);
+  observeReveals(root);
 }
 
 /* ==========================================================================

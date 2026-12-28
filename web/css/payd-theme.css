@@ -354,22 +354,93 @@ body.mob-body {
 }
 
 /* ==========================================================================
-   Minimal Colorful Landing Page (Hero + 3 Feature Cards + 2-Col Campus Grid)
+   Minimal Colorful Landing Page (Hero Banner + Left-to-Right Scroll Reveals)
    ========================================================================== */
+.min-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 28px 22px;
+  margin-bottom: 18px;
+  background: linear-gradient(125deg, #5B24D8 0%, #7839E8 42%, #258BEE 100%);
+  box-shadow: 0 22px 54px rgba(120, 57, 232, 0.24), 0 4px 16px rgba(37, 139, 238, 0.14);
+  isolation: isolate;
+}
+
+@media (min-width: 860px) {
+  .min-hero-banner {
+    padding: 46px 48px;
+  }
+}
+
+[data-theme="dark"] .min-hero-banner {
+  background: linear-gradient(125deg, #3B188F 0%, #5B26C7 48%, #1A5FB4 100%);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+}
+
+.min-banner-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(56px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.min-banner-glow-a {
+  width: 320px;
+  height: 320px;
+  top: -110px;
+  left: -80px;
+  background: rgba(241, 108, 155, 0.45);
+}
+
+.min-banner-glow-b {
+  width: 340px;
+  height: 340px;
+  bottom: -130px;
+  right: -60px;
+  background: rgba(22, 185, 129, 0.36);
+}
+
+.min-banner-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.15) 100%);
+  -webkit-mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.15) 100%);
+}
+
 .min-hero {
   display: grid;
   grid-template-columns: 1fr;
   gap: 28px;
   align-items: center;
-  padding: 20px 0 44px;
+  padding: 0;
 }
 
 @media (min-width: 860px) {
   .min-hero {
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 40px;
-    padding: 32px 0 56px;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 38px;
   }
+}
+
+.min-banner-badge {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(8px);
 }
 
 .min-hero-title {
@@ -378,19 +449,19 @@ body.mob-body {
   font-weight: 800;
   line-height: 1.14;
   letter-spacing: -0.03em;
-  color: var(--text);
+  color: #FFFFFF;
 }
 
 .min-hero-title span {
-  background: var(--grad-primary);
+  background: linear-gradient(90deg, #FFE6F2 0%, #D9F7FF 55%, #B8FFE4 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .min-hero-desc {
-  margin: 0 0 24px;
-  font-size: 1.05rem;
-  color: var(--text-secondary);
+  margin: 0 0 26px;
+  font-size: 1.04rem;
+  color: rgba(255, 255, 255, 0.88);
   font-weight: 500;
 }
 
@@ -398,6 +469,110 @@ body.mob-body {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.min-banner-btn-primary {
+  background: #FFFFFF;
+  color: #6426D6;
+  border: none;
+  box-shadow: 0 10px 24px rgba(17, 12, 46, 0.2);
+}
+
+.min-banner-btn-primary:hover {
+  background: #F6F2FF;
+  color: #531CC0;
+  transform: translateY(-2px);
+}
+
+.min-banner-btn-ghost {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  backdrop-filter: blur(8px);
+}
+
+.min-banner-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.26);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+.min-banner-stage {
+  border-radius: 20px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 20px 44px rgba(17, 12, 46, 0.22);
+}
+
+[data-theme="dark"] .min-banner-stage {
+  background: rgba(24, 28, 46, 0.94);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   Left-to-Right Slide & Text-Wipe Scroll Animations (GPU-Accelerated)
+   ========================================================================== */
+@keyframes heroSlideLtr {
+  from {
+    opacity: 0;
+    transform: translate3d(-38px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-ltr {
+  opacity: 0;
+  animation: heroSlideLtr 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--hero-delay, 0ms);
+}
+
+.reveal-ltr {
+  opacity: 0;
+  transform: translate3d(-46px, 0, 0);
+  transition:
+    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.reveal-ltr.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.reveal-text-wipe {
+  display: block;
+  opacity: 0;
+  transform: translate3d(-28px, 0, 0);
+  clip-path: inset(0 100% 0 0);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    clip-path 0.78s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform, clip-path;
+}
+
+.reveal-text-wipe.is-visible,
+.is-visible .reveal-text-wipe {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  clip-path: inset(0 0 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ltr,
+  .reveal-ltr,
+  .reveal-text-wipe {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .min-hero-visual {

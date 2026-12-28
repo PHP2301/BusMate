@@ -171,10 +171,11 @@ export function showToast(message) {
 }
 
 /**
- * Attaches IntersectionObserver to reveal elements smoothly on scroll.
+ * Attaches IntersectionObserver to reveal elements smoothly on scroll
+ * (supports .reveal, .reveal-ltr, and .reveal-text-wipe).
  */
 export function observeReveals(root = document) {
-  const targets = root.querySelectorAll('.reveal');
+  const targets = root.querySelectorAll('.reveal, .reveal-ltr');
   if (!targets.length) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced || typeof IntersectionObserver === 'undefined') {
@@ -191,7 +192,7 @@ export function observeReveals(root = document) {
         }
       }
     },
-    { threshold: 0.12 }
+    { threshold: 0.05, rootMargin: '0px 0px -20px 0px' }
   );
 
   targets.forEach((el) => io.observe(el));
