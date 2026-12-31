@@ -1,7 +1,6 @@
 import { APP_CONFIG } from '../config.js';
 import { h } from './utils.js';
-
-let activeTimers = [];
+import { journeyIcon } from './journey.js';
 
 export function buildGoogleMapsTransitUrl(origin, dest) {
   if (!origin || !dest || ![origin.lat, origin.lng, dest.lat, dest.lng].every(
@@ -48,15 +47,17 @@ function attachBaseLayers(L, map) {
     .addTo(map);
 }
 
-function clearMapTimers() {
-  for (const id of activeTimers) {
-    clearTimeout(id);
-  }
-  activeTimers = [];
-}
-
-function createCircleMarker(L, lat, lng, color, titleText, subtitleText, radius = 8) {
-  const marker = L.circleMarker([lat, lng], {
+function createCircleMarker(L, lat, lng, color, titleText, subtitleText, radius = 8, icon = null) {
+  const marker = icon ? L.marker([lat, lng], {
+    title: titleText, alt: titleText,
+    icon: L.divIcon({
+      // A stop can be just a few metres from home or campus. Pin it below the point.
+      className: icon === 'bus' ? 'journey-pin stop-pin' : 'journey-pin',
+      iconSize: [28, 28], iconAnchor: icon === 'bus' ? [14, -3] : [14, 31],
+      popupAnchor: [0, icon === 'bus' ? 0 : -30],
+      html: h('span', { style: '--pin:' + color }, journeyIcon(icon))
+    })
+  }) : L.circleMarker([lat, lng], {
     radius,
     color: '#ffffff',
     weight: radius >= 7 ? 2.5 : 1.5,
@@ -106,6 +107,8 @@ function drawAnimatedLine(L, map, latLngs, styleOptions, reducedMotion) {
   }
   const line = L.polyline([latLngs[0]], styleOptions).addTo(map);
   const stepDelay = Math.max(8, Math.min(24, Math.floor(1100 / latLngs.length)));
+  const activeTimers = [];
+  map.once('unload', () => activeTimers.forEach(clearTimeout));
   for (let i = 1; i < latLngs.length; i++) {
     const pt = latLngs[i];
     const timer = setTimeout(() => {
@@ -121,7 +124,6 @@ function drawAnimatedLine(L, map, latLngs, styleOptions, reducedMotion) {
  * streets via OSRM (walking legs dashed green, bus leg solid blue).
  */
 export function renderRouteMap(containerEl, session, option) {
-  clearMapTimers();
   if (typeof window.L === 'undefined') {
     containerEl.replaceChildren(
       h('div', { className: 'alert alert-warning' }, 'Không thể tải thư viện bản đồ Leaflet.')
@@ -156,7 +158,7 @@ export function renderRouteMap(containerEl, session, option) {
       '#7839E8',
       origin.type === 'home' ? 'Điểm xuất phát (Nhà)' : 'Cơ sở buổi trước',
       origin.label,
-      9
+      9, origin.type === "previous_campus" ? "campus" : "home"
     ).addTo(map);
   }
 
@@ -172,10 +174,10 @@ export function renderRouteMap(containerEl, session, option) {
     const same = changeFrom.lat === changeTo.lat && changeFrom.lng === changeTo.lng;
     const description = changeFrom.name + ' → ' + changeTo.name;
     createCircleMarker(L, changeFrom.lat, changeFrom.lng, '#ea580c',
-      'Đổi xe ' + option.route_code, description, 10).addTo(map);
+      'Đổi xe ' + option.route_code, description, 10, 'change').addTo(map);
     if (!same) {
       createCircleMarker(L, changeTo.lat, changeTo.lng, '#ea580c',
-        'Lên tuyến ' + rides[1].route_code, changeTo.name, 8).addTo(map);
+        'Lên tuyến ' + rides[1].route_code, changeTo.name, 8, 'change').addTo(map);
     }
   }
 
@@ -188,7 +190,7 @@ export function renderRouteMap(containerEl, session, option) {
       '#16B981',
       `Trạm lên xe (${rides[0]?.route_code || ''})`,
       `${bs.name}${bs.is_verified === false ? ' • Dữ liệu mẫu' : ''}`,
-      9
+      9, 'bus'
     ).addTo(map);
   }
 
@@ -201,7 +203,7 @@ export function renderRouteMap(containerEl, session, option) {
       '#F16C9B',
       `Trạm xuống xe (${rides.at(-1)?.route_code || ''})`,
       `${as.name}${as.is_verified === false ? ' • Dữ liệu mẫu' : ''}`,
-      9
+      9, 'bus'
     ).addTo(map);
   }
 
@@ -214,12 +216,12 @@ export function renderRouteMap(containerEl, session, option) {
       '#F5A623',
       dest.name,
       `${dest.address}${dest.is_verified === false ? ' • Dữ liệu mẫu' : ''}`,
-      9
+      9, 'campus'
     ).addTo(map);
   }
 
   if (boundsPoints.length >= 2) {
-    map.fitBounds(L.latLngBounds(boundsPoints).pad(0.18));
+    map.fitBounds(L.latLngBounds(boundsPoints).pad(0.18), {paddingTopLeft:[22,36],paddingBottomRight:[22,40]});
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Never ask the driving router to join the two buses across a walking transfer.
@@ -253,7 +255,7 @@ export function renderRouteMap(containerEl, session, option) {
         }
       });
       const points = shapes.flat();
-      if (points.length >= 2) map.fitBounds(L.latLngBounds(points).pad(0.14));
+      if (points.length >= 2) map.fitBounds(L.latLngBounds(points).pad(0.14), {paddingTopLeft:[22,36],paddingBottomRight:[22,40]});
     })();
   }
 
@@ -264,7 +266,6 @@ export function renderRouteMap(containerEl, session, option) {
  * Renders an interactive OpenStreetMap picker for selecting home coordinates.
  */
 export function renderPlacePickerMap(containerEl, initialLat, initialLng, campuses, onPick) {
-  clearMapTimers();
   if (typeof window.L === 'undefined') {
     containerEl.replaceChildren(
       h('div', { className: 'alert alert-warning' }, 'Không thể tải thư viện bản đồ Leaflet.')
