@@ -1,3 +1,4 @@
+import { clearLegacySession, endLocalSession } from './local-account.js';
 import { addressPicker } from './address-picker.js';
 import { createStudyCalendar } from './study-calendar.js';
 import { APP_CONFIG } from '../config.js';
@@ -84,6 +85,30 @@ function renderDemoBanner() {
   if (banner) banner.classList.add('hidden');
 }
 
+let activeUserId = null;
+const logoutEvent = 'busmate_logout_v3';
+
+function resetToLogin() {
+  destroyActiveMap();
+  document.getElementById('app-root')?.replaceChildren();
+  history.replaceState(null, '', '#/auth');
+  location.reload();
+}
+
+async function logout() {
+  try {
+    await busMateApi.signOut();
+  } catch (error) {
+    showToast(error.message || 'Không thể đăng xuất. Vui lòng thử lại.');
+    return;
+  }
+  try {
+    localStorage.setItem(logoutEvent, JSON.stringify({ user: activeUserId, at: Date.now() }));
+    localStorage.removeItem(logoutEvent);
+  } catch { /* Storage may be disabled. The current session is already closed. */ }
+  resetToLogin();
+}
+
 async function updateHeaderAuthButton() {
   const link = document.getElementById('header-auth-link');
   const avatarEl = document.getElementById('payd-avatar');
@@ -94,11 +119,12 @@ async function updateHeaderAuthButton() {
 
   if (liveWrap && liveLbl) {
     liveWrap.classList.remove('is-demo');
-    liveLbl.textContent = 'Live';
+    liveLbl.textContent = busMateApi.isDemoMode() ? 'Local' : 'Live';
   }
 
   if (!link) return;
   const session = await busMateApi.getSession();
+  activeUserId = session?.user?.id || null;
   if (session) {
     let profile = null;
     try {
@@ -366,14 +392,16 @@ async function renderAuthView(root) {
     'div',
     { className: 'field hidden' },
     h('label', { for: 'auth-fullname' }, 'Họ và tên sinh viên'),
-    h('input', { id: 'auth-fullname', type: 'text', placeholder: 'Nguyễn Văn A' })
+    h('input', { id: 'auth-fullname', type: 'text', placeholder: 'Nhập họ và tên' })
   );
-  const emailInput = h('input', { id: 'auth-email', type: 'text', required: true, placeholder: 'admin hoặc email@hutech.edu.vn' });
-  const passwordInput = h('input', { id: 'auth-password', type: 'password', required: true, placeholder: 'Nhập mật khẩu' });
+  const emailInput = h('input', { id: 'auth-email', type: 'email', required: true, autocomplete: 'off', placeholder: 'Nhập email' });
+  const passwordInput = h('input', { id: 'auth-password', type: 'password', required: true, autocomplete: 'off', placeholder: 'Nhập mật khẩu' });
   const submitBtn = h('button', { type: 'submit', className: 'btn btn-primary' }, 'Đăng nhập');
   const toggleBtn = h('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, 'Chưa có tài khoản? Đăng ký');
 
   toggleBtn.addEventListener('click', () => {
+    form.reset();
+    statusBox.className = 'hidden';
     mode = mode === 'login' ? 'signup' : 'login';
     nameFieldWrap.classList.toggle('hidden', mode === 'login');
     submitBtn.textContent = mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản';
@@ -384,10 +412,12 @@ async function renderAuthView(root) {
     'form',
     {
       className: 'form-grid',
+      autocomplete: 'off',
       onsubmit: async (evt) => {
         evt.preventDefault();
         statusBox.className = 'hidden';
         submitBtn.disabled = true;
+        toggleBtn.disabled = true;
         try {
           const email = emailInput.value.trim();
           const password = passwordInput.value;
@@ -402,6 +432,7 @@ async function renderAuthView(root) {
             if (!res?.session) {
               statusBox.className = 'alert alert-info';
               statusBox.textContent = `Đăng ký thành công! Vui lòng kiểm tra hộp thư ${email} và bấm link xác nhận trước khi đăng nhập.`;
+              form.reset();
               mode = 'login';
               submitBtn.textContent = 'Đăng nhập';
               toggleBtn.textContent = 'Chưa có tài khoản? Đăng ký';
@@ -417,32 +448,16 @@ async function renderAuthView(root) {
           statusBox.textContent = err?.message || 'Không thể xác thực tài khoản.';
         } finally {
           submitBtn.disabled = false;
+          toggleBtn.disabled = false;
         }
       }
     },
     nameFieldWrap,
-    h('div', { className: 'field' }, h('label', { for: 'auth-email' }, 'Tên đăng nhập / Email'), emailInput),
+    h('div', { className: 'field' }, h('label', { for: 'auth-email' }, 'Email'), emailInput),
     h('div', { className: 'field' }, h('label', { for: 'auth-password' }, 'Mật khẩu'), passwordInput),
     statusBox,
     submitBtn
   );
-
-  const demoQuickBtn = busMateApi.isDemoMode()
-    ? h(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn-transit',
-          onclick: async () => {
-            await busMateApi.signIn('admin', '1');
-            await updateHeaderAuthButton();
-            showToast('Đã đăng nhập bằng tài khoản admin.');
-            window.location.hash = '#/dashboard';
-          }
-        },
-        'Đăng nhập nhanh (admin / 1)'
-      )
-    : null;
 
   mount(
     root,
@@ -459,8 +474,8 @@ async function renderAuthView(root) {
             h('h1', { className: 'section-title' }, `Tài khoản ${APP_CONFIG.APP_NAME}`),
             h('p', { className: 'section-subtitle' }, 'Đăng nhập để quản lý lịch học, nơi ở và tuyến xe buýt tối ưu.')
           ),
+          busMateApi.isDemoMode() ? h('p', { className: 'field-hint' }, 'Bản độc lập lưu tài khoản trên trình duyệt này. Đóng tab hoặc đăng xuất để kết thúc phiên.') : null,
           form,
-          demoQuickBtn,
           toggleBtn
         )
       )
@@ -2143,12 +2158,7 @@ async function renderSettingsView(root) {
         {
           type: 'button',
           className: 'btn btn-danger',
-          onclick: async () => {
-            await busMateApi.signOut();
-            await updateHeaderAuthButton();
-            showToast('Đã đăng xuất.');
-            window.location.hash = '#/auth';
-          }
+          onclick: logout
         },
         'Đăng xuất'
       )
@@ -2257,9 +2267,9 @@ async function renderProfileView(root, activeTab = 'info') {
   ]);
 
   // --- SECTION 1: THÔNG TIN CÁ NHÂN (Tên, SĐT, MSSV, Thời gian đệm) ---
-  const nameInput = h('input', { className: 'input', type: 'text', value: profile?.full_name || '', placeholder: 'Nguyễn Văn A' });
-  const phoneInput = h('input', { className: 'input mono', type: 'tel', value: profile?.phone || '', placeholder: '0901 234 567' });
-  const codeInput = h('input', { className: 'input mono', type: 'text', value: profile?.student_code || '', placeholder: '2280600001' });
+  const nameInput = h('input', { className: 'input', type: 'text', value: profile?.full_name || '', placeholder: 'Nhập họ và tên' });
+  const phoneInput = h('input', { className: 'input mono', type: 'tel', value: profile?.phone || '', placeholder: 'Nhập số điện thoại' });
+  const codeInput = h('input', { className: 'input mono', type: 'text', value: profile?.student_code || '', placeholder: 'Nhập mã số sinh viên' });
   const bufVal = clampBufferMinutes(profile?.buffer_minutes ?? APP_CONFIG.DEFAULT_BUFFER_MINUTES);
   const bufDisplay = h('strong', { className: 'mono', style: 'color:var(--brand);' }, `${bufVal} phút`);
   const bufSlider = h('input', {
@@ -2317,12 +2327,7 @@ async function renderProfileView(root, activeTab = 'info') {
         {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
-          onclick: async () => {
-            await busMateApi.signOut();
-            await updateHeaderAuthButton();
-            showToast('Đã đăng xuất.');
-            window.location.hash = '#/auth';
-          }
+          onclick: logout
         },
         `Đăng xuất (${session.user?.email || ''})`
       )
@@ -2619,6 +2624,18 @@ async function renderRoute() {
   updateActiveNav(navKey);
 
   try {
+    if (navKey !== 'landing') {
+      const session = await busMateApi.getSession();
+      if (!session && routeKey !== 'auth') {
+        root.replaceChildren();
+        location.replace('#/auth');
+        return;
+      }
+      if (session && routeKey === 'auth') {
+        location.replace('#/dashboard');
+        return;
+      }
+    }
     switch (routeKey) {
       case '':
       case 'landing':
@@ -2686,6 +2703,10 @@ async function pollRealtimeSync() {
   if (document.visibilityState === 'hidden') return;
   try {
     const res = await busMateApi.getSyncState();
+    if (activeUserId && (!res.authenticated || (res.user_id && res.user_id !== activeUserId))) {
+      resetToLogin();
+      return;
+    }
     const livePill = document.getElementById('payd-live-status');
     const liveLbl = document.getElementById('payd-live-label');
     if (livePill && liveLbl) {
@@ -2750,7 +2771,13 @@ function startRealtimeAjaxSync() {
   });
 
   // Cross-tab instant sync in Demo/localStorage mode
-  window.addEventListener('storage', (evt) => {
+  window.addEventListener('storage', async (evt) => {
+    if (evt.key === logoutEvent && evt.newValue && activeUserId === JSON.parse(evt.newValue).user) {
+      if (busMateApi.isDemoMode()) endLocalSession();
+      else if (APP_CONFIG.BACKEND_MODE === 'supabase') await busMateApi.signOut();
+      resetToLogin();
+      return;
+    }
     if (evt.key && evt.key.includes('hutech_busmate')) {
       pollRealtimeSync();
     }
@@ -2761,6 +2788,10 @@ function startRealtimeAjaxSync() {
 }
 
 async function bootstrap() {
+  try { clearLegacySession(); } catch { /* Never load the shared legacy account. */ }
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
+  });
   initTheme();
   hydrateBrandName();
   renderDemoBanner();
@@ -2795,10 +2826,7 @@ async function bootstrap() {
 
   document.getElementById('mob-dd-logout')?.addEventListener('click', async () => {
     closeProfileMenu();
-    await busMateApi.signOut();
-    await updateHeaderAuthButton();
-    showToast('Đã đăng xuất.');
-    window.location.hash = '#/auth';
+    await logout();
   });
 
   document.addEventListener('click', (e) => {

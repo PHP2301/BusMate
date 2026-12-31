@@ -9,7 +9,7 @@ const OUTPUT_PATH = path.join(WEB_DIR, 'runtime-env.js');
 const DOCS_FIXTURES_DIR = path.resolve(WEB_DIR, '..', 'docs', 'fixtures');
 const WEB_FIXTURES_DIR = path.join(WEB_DIR, 'fixtures');
 
-// Standalone Vercel deployment using built-in hardcoded data & HCMC route fixtures (no Supabase required)
+// Standalone Vercel deployment with browser-local accounts and a shared route catalog.
 const runtimePayload = {
   BACKEND_MODE: 'standalone',
   IS_DEMO_MODE: true,

@@ -5,8 +5,11 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
 if (session_status() === PHP_SESSION_NONE) {
+    session_name('BUSMATESESSID');
+    ini_set('session.use_strict_mode', '1');
     session_set_cookie_params([
-        'lifetime' => 86400 * 7,
+        'lifetime' => 0,
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax',
@@ -75,6 +78,18 @@ function require_user(): array {
     return $_SESSION['busmate_user'];
 }
 
+$action = $_GET['action'] ?? '';
+if (in_array($action, ['signin', 'signup', 'signout'], true)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_err('Cần gửi yêu cầu POST.', 405);
+    $_SESSION = [];
+    if ($action === 'signout') {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 3600, $params['path'], $params['domain'], $params['secure'], true);
+        session_destroy();
+        json_out(['ok' => true]);
+    }
+}
+
 try {
     $dsn = sprintf(
         'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
@@ -91,7 +106,6 @@ try {
     json_err('Không thể kết nối cơ sở dữ liệu MySQL (XAMPP): ' . $e->getMessage(), 500);
 }
 
-$action = $_GET['action'] ?? '';
 $body = read_json_body();
 
 try {
@@ -129,6 +143,7 @@ try {
                 'fingerprint' => $fingerprint,
                 'server_time' => date('H:i:s'),
                 'authenticated' => (bool)$user,
+                'user_id' => $user['id'] ?? null,
             ]);
         }
 
@@ -165,25 +180,14 @@ try {
             $pdo->commit();
 
             $user = ['id' => $uid, 'email' => $email];
-            $_SESSION['busmate_user'] = $user;
+            session_regenerate_id(true);
+            $_SESSION = ['busmate_user' => $user];
             json_out(['user' => $user, 'session' => ['user' => $user]]);
         }
 
         case 'signin': {
             $email = strtolower(trim((string)($body['email'] ?? '')));
             $password = (string)($body['password'] ?? '');
-
-            // Hardcoded admin account: user = admin, pass = 1
-            if ($email === 'admin' && $password === '1') {
-                $adm = $pdo->query("SELECT id, email, role FROM users WHERE role = 'admin' OR email = 'phamphuoclk23012005@gmail.com' LIMIT 1")->fetch();
-                $user = [
-                    'id' => $adm ? $adm['id'] : '4d6f57e6-19e5-4bf0-a271-a553014a8532',
-                    'email' => $adm ? $adm['email'] : 'admin',
-                    'role' => 'admin',
-                ];
-                $_SESSION['busmate_user'] = $user;
-                json_out(['user' => $user, 'session' => ['user' => $user]]);
-            }
 
             $stmt = $pdo->prepare('SELECT id, email, password_hash, role FROM users WHERE email = ?');
             $stmt->execute([$email]);
@@ -193,13 +197,10 @@ try {
             }
 
             $user = ['id' => $row['id'], 'email' => $row['email'], 'role' => $row['role'] ?? 'student'];
-            $_SESSION['busmate_user'] = $user;
+            session_regenerate_id(true);
+            $_SESSION = ['busmate_user' => $user];
             json_out(['user' => $user, 'session' => ['user' => $user]]);
         }
-
-        case 'signout':
-            unset($_SESSION['busmate_user']);
-            json_out(['ok' => true]);
 
         case 'profile': {
             $user = require_user();

@@ -2,8 +2,7 @@ import { ROUTING_CFG, haversineMeters, minutesToPgTime, buildNetwork, withTransf
 import { APP_CONFIG } from '../config.js';
 import { makeScheduleKey } from './importer.js';
 import { clampBufferMinutes, parseTimeToMinutes } from './utils.js';
-
-const DEMO_STORAGE_KEY = 'hutech_busmate_demo_state_v2';
+import { localAuth, endLocalSession, readDemoState, writeDemoState } from './local-account.js';
 
 // Pinned supabase-js CDN module (loaded lazily only in Live Supabase mode)
 const SUPABASE_ESM_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
@@ -49,6 +48,10 @@ async function xamppRequest(action, { method = 'GET', query = null, body = null 
   if (!resp.ok) {
     throw new Error(data.error || `Lỗi máy chủ XAMPP (${resp.status})`);
   }
+  if ((action === 'signin' || action === 'signup') && !data?.session?.user?.id) {
+    throw new Error('Máy chủ chưa xác nhận phiên đăng nhập. Hãy kiểm tra kết nối PHP.');
+  }
+  if (action === 'signout' && !data?.ok) throw new Error('Máy chủ chưa xác nhận đăng xuất.');
   return data;
 }
 
@@ -69,7 +72,7 @@ async function getSupabase() {
   if (APP_CONFIG.IS_DEMO_MODE) return null;
   if (!supabaseClient) {
     const mod = await import(SUPABASE_ESM_URL);
-    supabaseClient = mod.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+    supabaseClient = mod.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY, { auth: { storage: sessionStorage } });
   }
   return supabaseClient;
 }
@@ -102,93 +105,6 @@ function loadNetwork() {
     networkRequest = fetchNetwork().finally(() => { networkRequest = null; });
   }
   return networkRequest;
-}
-
-function getDefaultDemoState() {
-  return {
-    signedIn: true,
-    user: {
-      id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
-      email: 'phamphuoclk23012005@gmail.com',
-      role: 'admin'
-    },
-    profile: {
-      id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
-      full_name: 'Phạm Hữu Phước',
-      phone: '0345122301',
-      student_code: '2380600001',
-      role: 'admin',
-      buffer_minutes: APP_CONFIG.DEFAULT_BUFFER_MINUTES,
-      dark_mode: false
-    },
-    places: [
-      {
-        id: 'place-co-ba-1',
-        label: 'Nhà ở (Tiệm Chay Cô Ba)',
-        address: 'Gần Tiệm Chay Cô Ba, Phường Thạnh Mỹ Tây, Quận Bình Thạnh, TP.HCM',
-        lat: 10.8038572,
-        lng: 106.7163139,
-        is_default: true
-      }
-    ],
-    schedule: [
-      {
-        id: 'sched-php-1',
-        subject_name: 'Thiết kế dự án - SKL121',
-        day_of_week: 1,
-        start_time: '12:30:00',
-        end_time: '16:40:00',
-        campus_id: 'c1000000-0000-4000-8000-000000000001',
-        room: 'B-08.09'
-      },
-      {
-        id: 'sched-php-2',
-        subject_name: 'Thể hình - Thẩm mỹ 3 - PHT312',
-        day_of_week: 2,
-        start_time: '18:00:00',
-        end_time: '20:30:00',
-        campus_id: 'c1000000-0000-4000-8000-000000000001',
-        room: 'A-09.02/2'
-      },
-      {
-        id: 'sched-php-3',
-        subject_name: 'Phát triển phần mềm mã nguồn mở - CMP187',
-        day_of_week: 3,
-        start_time: '07:30:00',
-        end_time: '11:40:00',
-        campus_id: 'c1000000-0000-4000-8000-000000000001',
-        room: 'B-10.10'
-      },
-      {
-        id: 'sched-php-4',
-        subject_name: 'Thực hành Thiết kế Dự án (Khu E)',
-        day_of_week: 4,
-        start_time: '08:00:00',
-        end_time: '11:00:00',
-        campus_id: 'c1000000-0000-4000-8000-000000000004',
-        room: 'E1-04.01'
-      }
-    ],
-    favoriteRouteIds: ['r1500000-0000-4000-8000-000000000150']
-  };
-}
-
-function readDemoState() {
-  try {
-    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
-    if (!raw) return getDefaultDemoState();
-    return { ...getDefaultDemoState(), ...JSON.parse(raw) };
-  } catch {
-    return getDefaultDemoState();
-  }
-}
-
-function writeDemoState(next) {
-  try {
-    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota errors
-  }
 }
 
 function adjustFixtureBuffer(fixtureData, targetBuffer) {
@@ -225,7 +141,8 @@ function adjustFixtureBuffer(fixtureData, targetBuffer) {
  * so user-imported schedules and user-picked home locations work end-to-end in Demo Mode.
  */
 async function computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes) {
-  const state = readDemoState();
+  const state = await readDemoState();
+  if (!state.user) throw new Error('Vui lòng đăng nhập.');
   const [campuses, routes, allStops] = await Promise.all([
     loadFixture('campuses.json'),
     loadFixture('bus_routes.json'),
@@ -508,7 +425,7 @@ export const busMateApi = {
 
   async getSyncState() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       return {
         ok: true,
         fingerprint: JSON.stringify({
@@ -518,7 +435,7 @@ export const busMateApi = {
           pr: state.profile
         }),
         server_time: new Date().toTimeString().slice(0, 8),
-        authenticated: Boolean(state.signedIn)
+        authenticated: Boolean(state.user)
       };
     }
     if (isXamppMode()) {
@@ -534,8 +451,8 @@ export const busMateApi = {
 
   async getSession() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
-      return state.signedIn ? { user: state.user } : null;
+      const state = await readDemoState();
+      return state.user ? { user: state.user } : null;
     }
     if (isXamppMode()) {
       const data = await xamppRequest('session');
@@ -551,23 +468,7 @@ export const busMateApi = {
     const cleanPass = String(password || '');
 
     if (APP_CONFIG.IS_DEMO_MODE) {
-      if (cleanUser === 'admin' && cleanPass === '1') {
-        const state = readDemoState();
-        state.signedIn = true;
-        state.user = {
-          id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
-          email: 'admin',
-          role: 'admin'
-        };
-        state.profile = {
-          ...state.profile,
-          id: '4d6f57e6-19e5-4bf0-a271-a553014a8532',
-          role: 'admin'
-        };
-        writeDemoState(state);
-        return { user: state.user };
-      }
-      throw new Error('Sai tên đăng nhập hoặc mật khẩu. Dùng tài khoản: admin / 1');
+      return localAuth(cleanUser, cleanPass);
     }
     if (isXamppMode()) {
       return xamppRequest('signin', { method: 'POST', body: { email: cleanUser, password: cleanPass } });
@@ -580,12 +481,7 @@ export const busMateApi = {
 
   async signUp(email, password, fullName) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
-      state.signedIn = true;
-      state.user.email = email || state.user.email;
-      state.profile.full_name = fullName || state.profile.full_name;
-      writeDemoState(state);
-      return { user: state.user };
+      return localAuth(email, password, fullName, true);
     }
     if (isXamppMode()) {
       return xamppRequest('signup', {
@@ -605,9 +501,7 @@ export const busMateApi = {
 
   async signOut() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
-      state.signedIn = false;
-      writeDemoState(state);
+      endLocalSession();
       return;
     }
     if (isXamppMode()) {
@@ -615,12 +509,13 @@ export const busMateApi = {
       return;
     }
     const sb = await getSupabase();
-    await sb.auth.signOut();
+    const { error } = await sb.auth.signOut({ scope: 'local' });
+    if (error) throw error;
   },
 
   async getProfile() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      return readDemoState().profile;
+      return (await readDemoState()).profile;
     }
     if (isXamppMode()) {
       const session = await this.getSession();
@@ -646,9 +541,9 @@ export const busMateApi = {
     }
 
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       state.profile = { ...state.profile, ...safePatch };
-      writeDemoState(state);
+      await writeDemoState(state);
       return state.profile;
     }
     if (isXamppMode()) {
@@ -709,7 +604,7 @@ export const busMateApi = {
 
   async getSavedPlaces() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      return readDemoState().places;
+      return (await readDemoState()).places;
     }
     if (isXamppMode()) {
       const session = await this.getSession();
@@ -730,7 +625,7 @@ export const busMateApi = {
 
   async savePlace(placeInput) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       if (placeInput.is_default) {
         state.places = state.places.map((p) => ({ ...p, is_default: false }));
       }
@@ -743,7 +638,7 @@ export const busMateApi = {
         is_default: Boolean(placeInput.is_default)
       };
       state.places.unshift(next);
-      writeDemoState(state);
+      await writeDemoState(state);
       return next;
     }
     if (isXamppMode()) {
@@ -780,9 +675,9 @@ export const busMateApi = {
 
   async deletePlace(placeId) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       state.places = state.places.filter((p) => p.id !== placeId);
-      writeDemoState(state);
+      await writeDemoState(state);
       return;
     }
     if (isXamppMode()) {
@@ -796,7 +691,7 @@ export const busMateApi = {
 
   async getSchedule(dayOfWeek = null) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       const campuses = await this.getCampuses();
       const campusMap = new Map(campuses.map((c) => [c.id, c]));
       return state.schedule
@@ -825,13 +720,13 @@ export const busMateApi = {
 
   async upsertSchedule(item) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       if (item.id) {
         state.schedule = state.schedule.map((s) => (s.id === item.id ? { ...s, ...item } : s));
       } else {
         state.schedule.push({ ...item, id: `sched-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
       }
-      writeDemoState(state);
+      await writeDemoState(state);
       return item;
     }
     if (isXamppMode()) {
@@ -897,7 +792,7 @@ export const busMateApi = {
     }
 
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       const baseTs = Date.now();
       toInsert.forEach((item, idx) => {
         state.schedule.push({
@@ -910,7 +805,7 @@ export const busMateApi = {
           room: item.room || ''
         });
       });
-      writeDemoState(state);
+      await writeDemoState(state);
     } else if (isXamppMode()) {
       await xamppRequest('schedule_import', { method: 'POST', body: { rows: toInsert } });
     } else {
@@ -944,9 +839,9 @@ export const busMateApi = {
 
   async deleteSchedule(id) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       state.schedule = state.schedule.filter((s) => s.id !== id);
-      writeDemoState(state);
+      await writeDemoState(state);
       return;
     }
     if (isXamppMode()) {
@@ -960,7 +855,7 @@ export const busMateApi = {
 
   async getFavorites() {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       const routes = await this.getBusRoutes();
       const routeMap = new Map(routes.map((r) => [r.id, r]));
       return state.favoriteRouteIds
@@ -985,12 +880,12 @@ export const busMateApi = {
 
   async toggleFavorite(routeId) {
     if (APP_CONFIG.IS_DEMO_MODE) {
-      const state = readDemoState();
+      const state = await readDemoState();
       const exists = state.favoriteRouteIds.includes(routeId);
       state.favoriteRouteIds = exists
         ? state.favoriteRouteIds.filter((id) => id !== routeId)
         : [routeId, ...state.favoriteRouteIds];
-      writeDemoState(state);
+      await writeDemoState(state);
       return !exists;
     }
     if (isXamppMode()) {
@@ -1033,7 +928,8 @@ export const busMateApi = {
       if (!demoScenarioId || demoScenarioId === 'live_demo_schedule') {
         return computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes);
       }
-      const state = readDemoState();
+      const state = await readDemoState();
+      if (!state.user) throw new Error('Vui lòng đăng nhập.');
       const chosen =
         DEMO_SCENARIOS.find((s) => s.id === demoScenarioId && s.file) || DEMO_SCENARIOS[1];
       const raw = await loadFixture(chosen.file);
@@ -1046,8 +942,7 @@ export const busMateApi = {
 
     const session = await this.getSession();
     if (!session) {
-      // Unauthenticated in Live/XAMPP mode: fall back to calculating from demo state so visitors can preview
-      return computeDemoRecommendationsForDay(dayOfWeek, bufferMinutes);
+      throw new Error('Vui lòng đăng nhập.');
     }
 
     if (isXamppMode()) {
