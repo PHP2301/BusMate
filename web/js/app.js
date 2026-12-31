@@ -395,6 +395,14 @@ async function renderAuthView(root) {
     h('input', { id: 'auth-fullname', type: 'text', placeholder: 'Nhập họ và tên' })
   );
   const emailInput = h('input', { id: 'auth-email', type: 'email', required: true, autocomplete: 'off', placeholder: 'Nhập email' });
+  const loginLabel = h('label', { for: 'auth-email' }, 'Email');
+  function updateLoginField() {
+    const allowUsername = mode === 'login' && APP_CONFIG.BACKEND_MODE === 'xampp' && !APP_CONFIG.IS_DEMO_MODE;
+    emailInput.type = allowUsername ? 'text' : 'email';
+    loginLabel.textContent = allowUsername ? 'Tên đăng nhập hoặc email' : 'Email';
+    emailInput.placeholder = allowUsername ? 'Nhập tên đăng nhập hoặc email' : 'Nhập email';
+  }
+  updateLoginField();
   const passwordInput = h('input', { id: 'auth-password', type: 'password', required: true, autocomplete: 'off', placeholder: 'Nhập mật khẩu' });
   const submitBtn = h('button', { type: 'submit', className: 'btn btn-primary' }, 'Đăng nhập');
   const toggleBtn = h('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, 'Chưa có tài khoản? Đăng ký');
@@ -403,6 +411,7 @@ async function renderAuthView(root) {
     form.reset();
     statusBox.className = 'hidden';
     mode = mode === 'login' ? 'signup' : 'login';
+    updateLoginField();
     nameFieldWrap.classList.toggle('hidden', mode === 'login');
     submitBtn.textContent = mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản';
     toggleBtn.textContent = mode === 'login' ? 'Chưa có tài khoản? Đăng ký' : 'Đã có tài khoản? Đăng nhập';
@@ -434,6 +443,7 @@ async function renderAuthView(root) {
               statusBox.textContent = `Đăng ký thành công! Vui lòng kiểm tra hộp thư ${email} và bấm link xác nhận trước khi đăng nhập.`;
               form.reset();
               mode = 'login';
+              updateLoginField();
               submitBtn.textContent = 'Đăng nhập';
               toggleBtn.textContent = 'Chưa có tài khoản? Đăng ký';
               nameFieldWrap.classList.add('hidden');
@@ -453,7 +463,7 @@ async function renderAuthView(root) {
       }
     },
     nameFieldWrap,
-    h('div', { className: 'field' }, h('label', { for: 'auth-email' }, 'Email'), emailInput),
+    h('div', { className: 'field' }, loginLabel, emailInput),
     h('div', { className: 'field' }, h('label', { for: 'auth-password' }, 'Mật khẩu'), passwordInput),
     statusBox,
     submitBtn
