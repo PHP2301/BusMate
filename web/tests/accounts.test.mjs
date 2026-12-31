@@ -27,9 +27,25 @@ it('a legacy shared session cannot authenticate or populate a new profile', asyn
   assert.deepEqual(JSON.parse(localStorage.getItem('busmate_unassigned_backup_v2')).schedule, [{ id: 'custom' }]);
   assert.equal(await api.getSession(), null);
   assert.equal(await api.getProfile(), null);
-  await assert.rejects(api.signIn('admin', '1'));
+  await assert.rejects(api.signIn('admin', 'wrong'));
   await assert.rejects(api.recommendRoutes(1));
   await assert.rejects(api.updateProfile({ full_name: 'test' }));
+});
+
+it('the standalone demo admin can sign in without registration and reuse its own profile', async () => {
+  await assert.rejects(api.signUp('admin', 'another-password', 'Other'));
+  const result = await api.signIn('admin', '1');
+  assert.equal(result.session.user.role, 'admin');
+  assert.equal((await api.getProfile()).role, 'admin');
+  assert.deepEqual(await api.getSchedule(), []);
+  await api.updateProfile({ full_name: 'Demo' });
+  await api.signOut();
+  await assert.rejects(api.signIn('admin', 'wrong'));
+  assert.equal(await api.getSession(), null);
+  await api.signIn('admin', '1');
+  assert.equal((await api.getProfile()).full_name, 'Demo');
+  await api.signOut();
+  assert.equal(await api.getProfile(), null);
 });
 
 it('login, logout and re-login isolate the two accounts and retain their own data', async () => {

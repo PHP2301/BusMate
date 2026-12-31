@@ -57,13 +57,16 @@ export async function localAuth(email, password, fullName, register = false) {
   endLocalSession();
   if (!crypto.subtle) throw new Error('Vui lòng mở trang bằng HTTPS hoặc localhost.');
   const login = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)) throw new Error('Email không hợp lệ.');
+  // Public presentation account. It only owns data in this browser.
+  const demoAdmin = APP_CONFIG.IS_DEMO_MODE && !register && login === 'admin';
+  const invalid = new Error('Tên đăng nhập, email hoặc mật khẩu không đúng.');
+  if (demoAdmin && password !== '1') throw invalid;
+  if (!demoAdmin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)) throw new Error('Email không hợp lệ.');
   if (register && password.length < 6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.');
   const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(login)))].join('-');
   const stored = localStorage.getItem(PREFIX + id);
-  const invalid = new Error('Email hoặc mật khẩu không đúng.');
   if (register && stored) throw new Error('Email đã đăng ký trên trình duyệt này.');
-  if (!register && !stored) throw invalid;
+  if (!register && !demoAdmin && !stored) throw invalid;
   const record = stored ? JSON.parse(stored) : null;
   const salt = record?.salt ?? [...random(16)];
   const material = await crypto.subtle.importKey('raw', utf8.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -71,11 +74,12 @@ export async function localAuth(email, password, fullName, register = false) {
     name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: 600000
   }, material, 256))];
   let state;
-  if (register) {
+  if (!stored) {
+    const role = demoAdmin ? 'admin' : 'student';
     state = {
-      user: { id, email: login, role: 'student' },
-      profile: { id, full_name: fullName?.trim() || '', phone: '', student_code: '',
-        role: 'student', buffer_minutes: APP_CONFIG.DEFAULT_BUFFER_MINUTES, dark_mode: false },
+      user: { id, email: login, role },
+      profile: { id, full_name: demoAdmin ? 'BusMate Admin' : fullName?.trim() || '', phone: '', student_code: '',
+        role, buffer_minutes: APP_CONFIG.DEFAULT_BUFFER_MINUTES, dark_mode: false },
       schedule: [], places: [], favoriteRouteIds: []
     };
     const payload = await seal(state, secret, salt);

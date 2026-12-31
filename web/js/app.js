@@ -397,7 +397,7 @@ async function renderAuthView(root) {
   const emailInput = h('input', { id: 'auth-email', type: 'email', required: true, autocomplete: 'off', placeholder: 'Nhập email' });
   const loginLabel = h('label', { for: 'auth-email' }, 'Email');
   function updateLoginField() {
-    const allowUsername = mode === 'login' && APP_CONFIG.BACKEND_MODE === 'xampp' && !APP_CONFIG.IS_DEMO_MODE;
+    const allowUsername = mode === 'login' && (APP_CONFIG.BACKEND_MODE === 'xampp' || APP_CONFIG.IS_DEMO_MODE);
     emailInput.type = allowUsername ? 'text' : 'email';
     loginLabel.textContent = allowUsername ? 'Tên đăng nhập hoặc email' : 'Email';
     emailInput.placeholder = allowUsername ? 'Nhập tên đăng nhập hoặc email' : 'Nhập email';
